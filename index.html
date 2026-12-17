@@ -183,7 +183,7 @@ function connect(topic){
   };
 }
 let pending=[];
-const send=(obj)=>fetch(NTFY+poll.t,{method:'POST',body:JSON.stringify(obj)});
+const send=(obj)=>fetch(NTFY+poll.t+'/publish?message='+encodeURIComponent(JSON.stringify(obj)),{cache:'no-store'});
 const left=()=>startT===null?dur:startT+dur-(Date.now()/1000-skew);
 function tally(){const c=poll.o.map(()=>0);votes.forEach(i=>c[i]++);return c}
 function drawBars(el,totalEl){
