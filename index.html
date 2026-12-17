@@ -200,6 +200,7 @@ button:disabled{opacity:.45;cursor:default}
   <p class="status" style="font-size:13px;opacity:.7">GIFs de Wikimedia Commons: fuegos de LZ6387 y Cemg (CC BY-SA 3.0), Sergei Gussev (CC BY 2.0); gato de Miranda (CC BY-SA 3.0).</p>
 </main>
 <script src="qrcode.js"></script>
+<script src="mqtt.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -240,35 +241,57 @@ const fxStart=()=>{fxOn=!reduce;fxRate=700};
 const fxStop=()=>{fxOn=false};
 const finale=()=>{if(reduce)return;fxOn=false;for(let i=0;i<10;i++)setTimeout(rocket,i*180);addConfetti(160)};
 
-// ---------- conexión compartida (ntfy.sh) ----------
-let poll,skew=0,startT=null,dur=120,votes=new Map(),seen=new Set(),onUpdate=()=>{},es,ended=false;
+// ---------- conexión compartida: ntfy.sh + MQTT (dos vías, por si una falla) ----------
+let poll,skew=0,startT=null,dur=120,votes=new Map(),seen=new Set(),onUpdate=()=>{},es,mq=null,ended=false,links={n:false,m:false};
+function netStatus(){const net=$('net');if(links.n||links.m){if(/Reconectando|Sin conexión/.test(net.textContent))net.textContent=''}else net.textContent='Sin conexión con el servidor de votos. Reconectando…'}
+function handle(d,tf){
+  if(!d||typeof d!=='object')return;
+  const t=Number.isFinite(d.ts)?d.ts/1000:tf;
+  if(d.k==='start'&&(startT===null||localStart)&&(!poll.kh||(typeof d.s==='string'&&h53(d.s)===poll.kh))){startT=t;localStart=false;gotStart=true;dur=+d.d||poll.d||120}
+  else if(d.k==='vote'&&typeof d.u==='string'&&Number.isInteger(d.i)&&d.i>=0&&d.i<poll.o.length){
+    const prev=lastTs.get(d.u)||0;if(t<prev)return;
+    if(startT!==null){if(t>=startT-2&&t<=startT+dur+2&&!(votes.has(d.u)&&t>=startT+dur-LOCK)){votes.set(d.u,d.i);lastTs.set(d.u,t)}}
+    else pending.push([t,d]);
+  }
+  if(startT!==null&&pending.length){const p=pending;pending=[];p.forEach(([t,d])=>handle(d,t))}
+  onUpdate();
+}
+const lastTs=new Map();
 function connect(topic){
-  const net=$('net');
   es=new EventSource(NTFY+topic+'/sse?since=all');
-  es.onopen=()=>{if(/Reconectando|Sin conexión/.test(net.textContent))net.textContent=''};
-  es.onerror=()=>{net.textContent='Reconectando…'};
+  es.onopen=()=>{links.n=true;netStatus()};
+  es.onerror=()=>{links.n=false;netStatus()};
   es.onmessage=e=>{
     let m;try{m=JSON.parse(e.data)}catch{return}
-    if(m.time&&(m.event==='open'||m.event==='keepalive'))skew=Date.now()/1000-m.time;
     if(m.event!=='message'||seen.has(m.id))return;seen.add(m.id);
     let d;try{d=JSON.parse(m.message)}catch{return}
-    if(d.k==='start'&&(startT===null||localStart)&&(!poll.kh||(typeof d.s==='string'&&h53(d.s)===poll.kh))){startT=m.time;localStart=false;gotStart=true;dur=+d.d||poll.d||120}
-    else if(d.k==='vote'&&typeof d.u==='string'&&Number.isInteger(d.i)&&d.i>=0&&d.i<poll.o.length){
-      if(startT!==null&&m.time>=startT-1&&m.time<=startT+dur+2&&!(votes.has(d.u)&&m.time>=startT+dur-LOCK))votes.set(d.u,d.i);
-      else if(startT===null)pending.push([m.time,d]);
-    }
-    if(startT!==null&&pending.length){pending.forEach(([t,d])=>{if(t>=startT-1&&t<=startT+dur+2)votes.set(d.u,d.i)});pending=[]}
-    onUpdate();
+    handle(d,m.time);
   };
+  try{
+    if(window.mqtt){
+      mq=mqtt.connect(MQTT_URL,{reconnectPeriod:3000,connectTimeout:8000,clean:true});
+      mq.on('connect',()=>{links.m=true;netStatus();mq.subscribe('cenavoto/'+topic+'/#',{qos:1})});
+      mq.on('close',()=>{links.m=false;netStatus()});
+      mq.on('error',()=>{});
+      mq.on('message',(tp,buf)=>{let d;try{d=JSON.parse(new TextDecoder().decode(buf))}catch{return}handle(d,Date.now()/1000)});
+    }
+  }catch{}
 }
+const MQTT_URL='wss://broker.emqx.io:8084/mqtt';
 let pending=[],localStart=false,gotStart=false;const LOCK=30;
-const send=async(obj)=>{const u=NTFY+poll.t+'/publish?message='+encodeURIComponent(JSON.stringify(obj));
+const send=async(obj)=>{if(!obj.ts)obj.ts=Date.now();
+  const viaMqtt=new Promise(res=>{if(!mq||!mq.connected)return res(false);const tp='cenavoto/'+poll.t+'/'+(obj.k==='vote'?'v/'+obj.u:'start');
+    const t=setTimeout(()=>res(false),6000);mq.publish(tp,JSON.stringify(obj),{qos:1,retain:true},e=>{clearTimeout(t);res(!e)})});
+  const viaNtfy=sendNtfy(obj);
+  const [a,b]=await Promise.all([viaMqtt,viaNtfy.catch(()=>({ok:false}))]);
+  return {ok:a||b.ok}};
+const sendNtfy=async(obj)=>{const u=NTFY+poll.t+'/publish?message='+encodeURIComponent(JSON.stringify(obj));
   const go=o=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);return fetch(u,{...o,cache:'no-store',signal:c.signal}).finally(()=>clearTimeout(t))};
   try{const r=await go({});if(r.ok)return r}catch{}
   // Plan B: una petición de navegación en un iframe oculto no depende de CORS
   const f=document.createElement('iframe');f.hidden=true;f.src=u;document.body.appendChild(f);setTimeout(()=>f.remove(),15000);
   return {ok:true,fallback:true}};
-const left=()=>startT===null?dur:startT+dur-(Date.now()/1000-skew);
+const left=()=>startT===null?dur:startT+dur-Date.now()/1000;
 function tally(){const c=poll.o.map(()=>0);votes.forEach(i=>c[i]++);return c}
 function drawBars(el,totalEl){
   const c=tally(),tot=c.reduce((a,b)=>a+b,0),max=Math.max(...c);
@@ -316,9 +339,9 @@ function showHost(){
   $('newPoll').onclick=()=>{location.hash=''};
   $('start').onclick=async()=>{
     if(startT!==null)return;
-    startT=Date.now()/1000-skew;localStart=true;dur=poll.d||120;onUpdate();
+    startT=Date.now()/1000;localStart=true;dur=poll.d||120;onUpdate();
     for(let n=0;n<4&&!gotStart;n++){
-      try{await send({k:'start',d:poll.d,s:key})}catch{}
+      try{await send({k:'start',d:poll.d,s:key,ts:Math.round(startT*1000)})}catch{}
       for(let w=0;w<10&&!gotStart;w++)await new Promise(r=>setTimeout(r,500));
       if(!gotStart)$('net').textContent='Avisando a los móviles… (intento '+(n+2)+')';
     }

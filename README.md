@@ -12,3 +12,5 @@ El código QR se genera con [qrcode-generator](https://github.com/kazuhikoarase/
 - `gifs/fuegos2.gif`: [Fuochi d'artificio.gif](https://commons.wikimedia.org/wiki/File:Fuochi_d%27artificio.gif), Cemg, CC BY-SA 3.0 (reducido)
 - `gifs/fuegos3.gif`: [Porto (44737107710).gif](https://commons.wikimedia.org/wiki/File:Porto_(44737107710).gif), Sergei Gussev, CC BY 2.0
 - `gifs/gato.gif`: [Animatedkitty.gif](https://commons.wikimedia.org/wiki/File:Animatedkitty.gif), Miranda, CC BY-SA 3.0
+
+Los mensajes van por dos vías a la vez para que no se pierdan: ntfy.sh y un broker MQTT público (broker.emqx.io). La librería MQTT es [MQTT.js](https://github.com/mqttjs/MQTT.js) 5.16.1 (MIT).
