@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>diag</title></head><body><pre id="o"></pre><script>
+const o=document.getElementById('o'),log=t=>o.textContent+=t+'\n';
+const T='cena-voto-diag'+Math.floor(Math.random()*1e6);log('topic '+T);
+const es=new EventSource('https://ntfy.sh/'+T+'/sse');es.onopen=()=>log('sse open');es.onerror=()=>log('sse error');
+es.onmessage=e=>{const m=JSON.parse(e.data);if(m.event==='message')log('GOT '+m.message)};
+const u=m=>'https://ntfy.sh/'+T+'/publish?message='+m;
+setTimeout(async()=>{
+ try{const r=await fetch(u('fetchget'));log('fetch get '+r.status)}catch(e){log('fetch get ERR '+e)}
+ try{const r=await fetch('https://ntfy.sh/'+T,{method:'POST',body:'fetchpost'});log('fetch post '+r.status)}catch(e){log('fetch post ERR '+e)}
+ try{await fetch(u('nocors'),{mode:'no-cors'});log('nocors done')}catch(e){log('nocors ERR '+e)}
+ try{log('beacon '+navigator.sendBeacon('https://ntfy.sh/'+T,'beacon'))}catch(e){log('beacon ERR '+e)}
+ const i=new Image();i.onload=()=>log('img load');i.onerror=()=>log('img error');i.src=u('img');
+},2000);
+</script></body></html>
