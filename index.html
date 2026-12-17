@@ -183,7 +183,9 @@ function connect(topic){
   };
 }
 let pending=[];
-const send=(obj)=>fetch(NTFY+poll.t+'/publish?message='+encodeURIComponent(JSON.stringify(obj)),{cache:'no-store'});
+const send=async(obj)=>{const u=NTFY+poll.t+'/publish?message='+encodeURIComponent(JSON.stringify(obj));
+  try{const r=await fetch(u,{cache:'no-store'});if(r.ok||r.status===429)return r}catch{}
+  await fetch(u,{mode:'no-cors',cache:'no-store'});return {ok:true}};
 const left=()=>startT===null?dur:startT+dur-(Date.now()/1000-skew);
 function tally(){const c=poll.o.map(()=>0);votes.forEach(i=>c[i]++);return c}
 function drawBars(el,totalEl){
