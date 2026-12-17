@@ -310,7 +310,7 @@ function showHost(){
   if(!poll.k){$('hLobby').innerHTML='<p class="err">Este enlace no es del organizador.</p>'}
   $('newPoll').onclick=()=>{location.hash=''};
   $('start').onclick=async()=>{$('start').disabled=true;$('start').textContent='Empezando…';try{const r=await send({k:'start',d:poll.d,s:key});if(!r.ok)throw new Error('HTTP '+r.status)}catch(e){$('start').disabled=false;$('start').textContent='No se pudo empezar, pulsa otra vez';$('net').textContent='Error: '+(e&&e.message||e)}};
-  onUpdate=()=>{drawBars($('hRes'),$('hTotal'));if(startT!==null){$('hLobby').classList.add('hide');$('hLive').classList.remove('hide')}};
+  onUpdate=()=>{drawBars($('hRes'),$('hTotal'));if(startT!==null){$('hLobby').classList.add('hide');$('hLive').classList.toggle('hide',ended)}};
   loop($('hTimer'),$('hBanner'),()=>{$('hLive').classList.add('hide')},$('hResBox'));
   connect(poll.t);onUpdate();
 }
@@ -325,7 +325,7 @@ function showVote(){
   const paint=()=>{
     const locked=startT!==null&&left()<=LOCK+1,showOpts=mine<0||(editing&&!locked);
     $('pOpts').classList.toggle('hide',!showOpts);$('pDone').classList.toggle('hide',showOpts);
-    if(mine>=0)$('pResBox').classList.remove('hide');
+    if(mine>=0&&!ended)$('pResBox').classList.remove('hide');
     $('pMine').textContent=mine>=0?'Tu voto: '+poll.o[mine]:'';
     $('pChange').classList.toggle('hide',locked);$('pLocked').classList.toggle('hide',!locked);
     opts().forEach((b,i)=>{b.disabled=busy;b.style.background=i===mine?COLORS[i%8]:'';b.style.color=i===mine?'#1a0d3a':''});
@@ -343,7 +343,7 @@ function showVote(){
   setInterval(()=>{if(startT!==null&&!ended)paint()},500);
   onUpdate=()=>{
     if(votes.has(me)&&!busy&&!editing)mine=votes.get(me);
-    if(startT!==null){$('pWait').classList.add('hide');$('pLive').classList.remove('hide')}
+    if(startT!==null){$('pWait').classList.add('hide');$('pLive').classList.toggle('hide',ended)}
     paint();drawBars($('pRes'),$('pTotal'));
   };
   loop($('pTimer'),$('pBanner'),()=>{$('pLive').classList.add('hide')},$('pResBox'));
@@ -356,7 +356,7 @@ function shake(){const m=document.querySelector('main');m.classList.remove('shak
 function boomAt(el,c){if(reduce)return;const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,c);burst(r.left+r.width*.2,r.top,COLORS[Math.random()*8|0]);burst(r.left+r.width*.8,r.top,COLORS[Math.random()*8|0])}
 async function reveal(stage,resBox){
   const c=tally(),tot=c.reduce((a,b)=>a+b,0);
-  resBox.classList.add('hide');stage.classList.remove('hide');stage.innerHTML='';
+  resBox.classList.add('hide');stage.classList.remove('hide');stage.innerHTML='';scrollTo({top:0,behavior:'smooth'});
   const say=(txt,cls)=>{const d=document.createElement('div');d.className=cls;d.textContent=txt;stage.prepend(d);return d};
   const t=say('¡Tiempo!','shout');shake();await wait(1300);t.remove();
   if(!tot){say('No votó nadie','shout');resBox.classList.remove('hide');return}
