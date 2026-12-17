@@ -381,6 +381,8 @@ async function gate(){
     $('vPin').classList.add('hide');showCreate()};
 }
 function showCreate(){
+  let last=null;try{last=localStorage.getItem('lastHost')}catch{}
+  if(last&&last.startsWith('h=')){location.hash=last;return}
   $('vCreate').classList.remove('hide');
   $('awList').innerHTML=AWARDS.map(()=>'<li></li>').join('');
   [...$('awList').children].forEach((li,i)=>li.textContent='🏆 '+AWARDS[i]);
@@ -394,8 +396,9 @@ function showHost(){
   const lv=linkV(),lr=linkR();
   $('lnkV').textContent=lv;$('lnkR').textContent=lr;$('qrV').src=qrSrc(lv);$('qrR').src=qrSrc(lr);$('qrV2').src=$('qrV').src;
   document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.copy).textContent);b.textContent='¡Copiado!'}catch{b.textContent='Mantén pulsado el enlace'}});
-  $('newPoll').onclick=()=>{location.hash=''};
+  $('newPoll').onclick=()=>{if(!confirm('¿Crear una votación nueva? Los QR cambiarán y los de ahora dejarán de valer.'))return;try{localStorage.removeItem('lastHost')}catch{}location.hash=''};
   const key=poll.k;
+  if(key)try{localStorage.setItem('lastHost',location.hash.slice(1))}catch{}
   if(!key){$('start').replaceWith(Object.assign(document.createElement('p'),{className:'err',textContent:'Este enlace no es del organizador.'}))}
   else $('start').onclick=async()=>{
     if(startT!==null)return;
