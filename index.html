@@ -199,6 +199,7 @@ button:disabled{opacity:.45;cursor:default}
   <p id="net" class="status"></p>
   <p class="status" style="font-size:13px;opacity:.7">GIFs de Wikimedia Commons: fuegos de LZ6387 y Cemg (CC BY-SA 3.0), Sergei Gussev (CC BY 2.0); gato de Miranda (CC BY-SA 3.0).</p>
 </main>
+<script>addEventListener('error',e=>{const n=document.getElementById('net');if(n)n.textContent='Error: '+(e.message||'al cargar '+(e.target&&e.target.src||''))},true);addEventListener('unhandledrejection',e=>{const n=document.getElementById('net');if(n)n.textContent='Error: '+(e.reason&&e.reason.message||e.reason)})</script>
 <script src="qrcode.js"></script>
 <script src="mqtt.min.js"></script>
 <script>
