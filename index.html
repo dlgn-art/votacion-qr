@@ -146,7 +146,7 @@ button:disabled{opacity:.45;cursor:default}
     </div>
     <div id="hLive" class="hide">
       <div class="timer" id="hTimer">2:00</div>
-      <div class="gif" data-gif></div>
+      <div class="gif" data-gif style="width:min(420px,82vw)"></div>
       <div class="qrbox" style="width:min(170px,40vw)"><img id="qr2" alt="Código QR de la encuesta"></div>
     </div>
     <div id="hBanner" class="banner hide"></div>
@@ -165,7 +165,12 @@ button:disabled{opacity:.45;cursor:default}
     <div id="pLive" class="hide">
       <div class="timer" id="pTimer">2:00</div>
       <div id="pOpts" class="opts"></div>
-      <div id="pDone" class="banner hide" style="font-size:30px">¡Voto registrado!</div>
+      <div id="pDone" class="card center hide">
+        <div class="banner" style="font-size:30px">¡Ya has votado!</div>
+        <p id="pMine" class="mute"></p>
+        <button class="ghost" id="pChange" type="button">Cambiar mi voto</button>
+        <p id="pLocked" class="mute hide">Últimos 30 segundos: ya no se puede cambiar el voto.</p>
+      </div>
       <div class="gif" data-gif></div>
     </div>
     <div id="pBanner" class="banner hide"></div>
@@ -228,14 +233,14 @@ function connect(topic){
     let d;try{d=JSON.parse(m.message)}catch{return}
     if(d.k==='start'&&startT===null&&(!poll.kh||(typeof d.s==='string'&&h53(d.s)===poll.kh))){startT=m.time;dur=+d.d||poll.d||120}
     else if(d.k==='vote'&&typeof d.u==='string'&&Number.isInteger(d.i)&&d.i>=0&&d.i<poll.o.length){
-      if(startT!==null&&m.time>=startT-1&&m.time<=startT+dur+2)votes.set(d.u,d.i);
+      if(startT!==null&&m.time>=startT-1&&m.time<=startT+dur+2&&!(votes.has(d.u)&&m.time>=startT+dur-LOCK))votes.set(d.u,d.i);
       else if(startT===null)pending.push([m.time,d]);
     }
     if(startT!==null&&pending.length){pending.forEach(([t,d])=>{if(t>=startT-1&&t<=startT+dur+2)votes.set(d.u,d.i)});pending=[]}
     onUpdate();
   };
 }
-let pending=[];
+let pending=[];const LOCK=30;
 const send=async(obj)=>{const u=NTFY+poll.t+'/publish?message='+encodeURIComponent(JSON.stringify(obj));
   const go=o=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);return fetch(u,{...o,cache:'no-store',signal:c.signal}).finally(()=>clearTimeout(t))};
   try{const r=await go({});if(r.ok)return r}catch{}
@@ -296,17 +301,32 @@ function showVote(){
   $('vVote').classList.remove('hide');$('pQ').textContent=poll.q;
   let me;try{me=localStorage.getItem('u_'+poll.t)}catch{}
   if(!me){me=rid(12);try{localStorage.setItem('u_'+poll.t,me)}catch{}}
-  let voted=false;
+  let mine=-1,editing=false,busy=false;
+  const opts=()=>[...$('pOpts').children];
   $('pOpts').innerHTML=poll.o.map((_,i)=>`<button class="opt" style="border-color:${COLORS[i%8]}"></button>`).join('');
-  [...$('pOpts').children].forEach((b,i)=>{b.textContent=poll.o[i];b.onclick=async()=>{
-    if(voted)return;voted=true;[...$('pOpts').children].forEach(x=>x.disabled=true);b.style.background=COLORS[i%8];b.style.color='#1a0d3a';
-    try{const r=await send({k:'vote',i,u:me});if(!r.ok)throw new Error('HTTP '+r.status);$('pOpts').classList.add('hide');$('pDone').classList.remove('hide');$('pResBox').classList.remove('hide');if(!reduce)burst(W/2,H/3,COLORS[i%8])}
-    catch(e){voted=false;[...$('pOpts').children].forEach(x=>{x.disabled=false;x.style.background='';x.style.color=''});$('net').textContent='No se pudo enviar el voto. Prueba otra vez. ('+(e&&e.message||e)+')'}
+  const paint=()=>{
+    const locked=startT!==null&&left()<=LOCK+1,showOpts=mine<0||(editing&&!locked);
+    $('pOpts').classList.toggle('hide',!showOpts);$('pDone').classList.toggle('hide',showOpts);
+    if(mine>=0)$('pResBox').classList.remove('hide');
+    $('pMine').textContent=mine>=0?'Tu voto: '+poll.o[mine]:'';
+    $('pChange').classList.toggle('hide',locked);$('pLocked').classList.toggle('hide',!locked);
+    opts().forEach((b,i)=>{b.disabled=busy;b.style.background=i===mine?COLORS[i%8]:'';b.style.color=i===mine?'#1a0d3a':''});
+  };
+  $('pChange').onclick=()=>{editing=true;paint()};
+  opts().forEach((b,i)=>{b.textContent=poll.o[i];b.onclick=async()=>{
+    if(busy)return;
+    if(mine>=0&&left()<=LOCK+1){editing=false;paint();return}
+    if(i===mine){editing=false;paint();return}
+    busy=true;paint();
+    try{const r=await send({k:'vote',i,u:me});if(!r.ok)throw new Error('HTTP '+r.status);mine=i;editing=false;$('net').textContent='';if(!reduce)burst(W/2,H/3,COLORS[i%8])}
+    catch(e){$('net').textContent='No se pudo enviar el voto. Prueba otra vez. ('+(e&&e.message||e)+')'}
+    busy=false;paint();
   }});
+  setInterval(()=>{if(startT!==null&&!ended)paint()},500);
   onUpdate=()=>{
-    if(votes.has(me)&&!voted){voted=true;$('pOpts').classList.add('hide');$('pDone').classList.remove('hide');$('pResBox').classList.remove('hide')}
+    if(votes.has(me)&&!busy&&!editing)mine=votes.get(me);
     if(startT!==null){$('pWait').classList.add('hide');$('pLive').classList.remove('hide')}
-    drawBars($('pRes'),$('pTotal'));
+    paint();drawBars($('pRes'),$('pTotal'));
   };
   loop($('pTimer'),$('pBanner'),()=>{$('pLive').classList.add('hide');$('pResBox').classList.remove('hide')});
   connect(poll.t);onUpdate();
