@@ -67,7 +67,9 @@ button:disabled{opacity:.45;cursor:default}
 .secret{font-size:14px;text-align:center;color:var(--mute);margin:0 0 4px}
 .gif{margin:14px auto;width:min(300px,78vw);aspect-ratio:1/1;border-radius:22px;background:#0d0626;border:2px solid var(--line);position:relative;overflow:hidden}
 .gif svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s}
-.gif svg.on{opacity:1}
+.gif svg.on,.gif img.on{opacity:1}
+.gif img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s}
+.gif p{text-shadow:0 2px 6px #000}
 .gif p{position:absolute;left:0;right:0;bottom:8px;margin:0;text-align:center;font:800 18px "Baloo 2",sans-serif;color:var(--gold)}
 .spin{animation:spin 6s linear infinite;transform-origin:150px 110px}
 .wob{animation:wob .6s ease-in-out infinite alternate;transform-origin:150px 230px}
@@ -195,6 +197,7 @@ button:disabled{opacity:.45;cursor:default}
     <div id="pResBox" class="card hide"><p class="secret" id="pSecret">Los resultados son secretos hasta el final</p><div id="pRes"></div><p class="status"><span id="pTotal">0</span> votos</p></div>
   </section>
   <p id="net" class="status"></p>
+  <p class="status" style="font-size:13px;opacity:.7">GIFs de Wikimedia Commons: fuegos de LZ6387 y Cemg (CC BY-SA 3.0), Sergei Gussev (CC BY 2.0); gato de Miranda (CC BY-SA 3.0).</p>
 </main>
 <script src="qrcode.js"></script>
 <script>
@@ -242,14 +245,14 @@ let poll,skew=0,startT=null,dur=120,votes=new Map(),seen=new Set(),onUpdate=()=>
 function connect(topic){
   const net=$('net');
   es=new EventSource(NTFY+topic+'/sse?since=all');
-  es.onopen=()=>{net.textContent=''};
+  es.onopen=()=>{if(/Reconectando|Sin conexión/.test(net.textContent))net.textContent=''};
   es.onerror=()=>{net.textContent='Reconectando…'};
   es.onmessage=e=>{
     let m;try{m=JSON.parse(e.data)}catch{return}
     if(m.time&&(m.event==='open'||m.event==='keepalive'))skew=Date.now()/1000-m.time;
     if(m.event!=='message'||seen.has(m.id))return;seen.add(m.id);
     let d;try{d=JSON.parse(m.message)}catch{return}
-    if(d.k==='start'&&startT===null&&(!poll.kh||(typeof d.s==='string'&&h53(d.s)===poll.kh))){startT=m.time;dur=+d.d||poll.d||120}
+    if(d.k==='start'&&(startT===null||localStart)&&(!poll.kh||(typeof d.s==='string'&&h53(d.s)===poll.kh))){startT=m.time;localStart=false;gotStart=true;dur=+d.d||poll.d||120}
     else if(d.k==='vote'&&typeof d.u==='string'&&Number.isInteger(d.i)&&d.i>=0&&d.i<poll.o.length){
       if(startT!==null&&m.time>=startT-1&&m.time<=startT+dur+2&&!(votes.has(d.u)&&m.time>=startT+dur-LOCK))votes.set(d.u,d.i);
       else if(startT===null)pending.push([m.time,d]);
@@ -258,11 +261,13 @@ function connect(topic){
     onUpdate();
   };
 }
-let pending=[];const LOCK=30;
+let pending=[],localStart=false,gotStart=false;const LOCK=30;
 const send=async(obj)=>{const u=NTFY+poll.t+'/publish?message='+encodeURIComponent(JSON.stringify(obj));
   const go=o=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);return fetch(u,{...o,cache:'no-store',signal:c.signal}).finally(()=>clearTimeout(t))};
   try{const r=await go({});if(r.ok)return r}catch{}
-  await go({mode:'no-cors'});return {ok:true}};
+  // Plan B: una petición de navegación en un iframe oculto no depende de CORS
+  const f=document.createElement('iframe');f.hidden=true;f.src=u;document.body.appendChild(f);setTimeout(()=>f.remove(),15000);
+  return {ok:true,fallback:true}};
 const left=()=>startT===null?dur:startT+dur-(Date.now()/1000-skew);
 function tally(){const c=poll.o.map(()=>0);votes.forEach(i=>c[i]++);return c}
 function drawBars(el,totalEl){
@@ -309,7 +314,16 @@ function showHost(){
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('copy').textContent='¡Copiado!'}catch{$('copy').textContent='Mantén pulsado el enlace'}};
   if(!poll.k){$('hLobby').innerHTML='<p class="err">Este enlace no es del organizador.</p>'}
   $('newPoll').onclick=()=>{location.hash=''};
-  $('start').onclick=async()=>{$('start').disabled=true;$('start').textContent='Empezando…';try{const r=await send({k:'start',d:poll.d,s:key});if(!r.ok)throw new Error('HTTP '+r.status)}catch(e){$('start').disabled=false;$('start').textContent='No se pudo empezar, pulsa otra vez';$('net').textContent='Error: '+(e&&e.message||e)}};
+  $('start').onclick=async()=>{
+    if(startT!==null)return;
+    startT=Date.now()/1000-skew;localStart=true;dur=poll.d||120;onUpdate();
+    for(let n=0;n<4&&!gotStart;n++){
+      try{await send({k:'start',d:poll.d,s:key})}catch{}
+      for(let w=0;w<10&&!gotStart;w++)await new Promise(r=>setTimeout(r,500));
+      if(!gotStart)$('net').textContent='Avisando a los móviles… (intento '+(n+2)+')';
+    }
+    $('net').textContent=gotStart?'':'Los móviles no han recibido el inicio. Revisa la conexión a internet de este dispositivo.';
+  };
   onUpdate=()=>{drawBars($('hRes'),$('hTotal'));if(startT!==null){$('hLobby').classList.add('hide');$('hLive').classList.toggle('hide',ended)}};
   loop($('hTimer'),$('hBanner'),()=>{$('hLive').classList.add('hide')},$('hResBox'));
   connect(poll.t);onUpdate();
@@ -421,12 +435,14 @@ ${[[60,200],[240,190],[90,60],[220,50],[150,220]].map(([x,y])=>`<path class="twk
 ${[[50,40],[250,60],[40,200],[260,210]].map(([x,y])=>`<path class="twk" d="M${x} ${y-10}l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#2de2e6"/>`).join('')}`]
 ];
 let gifN=0;
+const REAL=[['¡Fuegos para todos!','', 'gifs/fuegos1.gif'],['¡Qué nervios!','', 'gifs/gato.gif'],['¡Boom!','', 'gifs/fuegos2.gif'],['¡Esto se pone emocionante!','', 'gifs/fuegos3.gif']];
 function gifs(){
   document.querySelectorAll('[data-gif]').forEach(box=>{
     if(box.dataset.on)return;box.dataset.on=1;
-    const n=++gifN;box.innerHTML=SCENES.map(([,svg])=>`<svg viewBox="0 0 300 300" aria-hidden="true">${svg.replace(/\b(gb|cup)\b/g,m=>m+n)}</svg>`).join('')+'<p></p>';
-    let i=Math.random()*SCENES.length|0;
-    const show=()=>{[...box.querySelectorAll('svg')].forEach((s,j)=>s.classList.toggle('on',j===i));box.querySelector('p').textContent=SCENES[i][0];i=(i+1)%SCENES.length};
+    const n=++gifN,ALL=[];SCENES.forEach((sc,k)=>{ALL.push(sc);if(REAL[k])ALL.push(REAL[k])});
+    box.innerHTML=ALL.map(([,svg,img])=>img?`<img src="${img}" alt="" loading="lazy">`:`<svg viewBox="0 0 300 300" aria-hidden="true">${svg.replace(/\b(gb|cup)\b/g,m=>m+n)}</svg>`).join('')+'<p></p>';
+    let i=Math.random()*ALL.length|0;
+    const show=()=>{[...box.querySelectorAll('svg,img')].forEach((s,j)=>s.classList.toggle('on',j===i));box.querySelector('p').textContent=ALL[i][0];i=(i+1)%ALL.length};
     show();setInterval(show,4500);
   });
 }
