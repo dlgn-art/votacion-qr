@@ -96,6 +96,24 @@ button:disabled{opacity:.45;cursor:default}
 .pin{max-width:360px;margin:40px auto;text-align:center}
 .pin input{text-align:center;font-size:28px;letter-spacing:.3em}
 #install{margin-top:12px;width:100%}
+.stage{display:grid;gap:12px;margin:8px 0 18px}
+.shout{text-align:center;font:800 clamp(48px,14vw,96px)/1 "Baloo 2",sans-serif;color:var(--pink);text-shadow:0 0 30px rgba(255,61,127,.7);animation:pop .6s cubic-bezier(.2,1.8,.4,1)}
+.rk{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:18px;background:var(--card);border:3px solid;font-weight:800;font-size:20px;animation:slam .65s cubic-bezier(.2,1.5,.4,1) both}
+.rk .pos{font:800 28px "Baloo 2",sans-serif;color:var(--mute)}
+.rk .n{margin-left:auto;font:800 32px "Baloo 2",sans-serif;font-variant-numeric:tabular-nums}
+.drum{text-align:center;font:800 clamp(30px,8vw,52px)/1.1 "Baloo 2",sans-serif;color:var(--gold);animation:drum .25s infinite alternate}
+.champ{text-align:center;padding:26px 18px;border-radius:28px;color:#1a0d3a;background:linear-gradient(120deg,#ffc83d,#ff3d7f,#b07cff,#2de2e6,#ffc83d);background-size:400% 100%;box-shadow:0 0 60px rgba(255,200,61,.6);animation:champ 1.1s cubic-bezier(.2,1.6,.4,1) both,grad 4s linear infinite}
+.champ .crown{font:800 26px "Baloo 2",sans-serif}
+.champ .nm{font:800 clamp(42px,12vw,80px)/1 "Baloo 2",sans-serif;overflow-wrap:anywhere;animation:pulse 1.2s ease-in-out infinite}
+.champ .vv{font-weight:800;font-size:20px;margin-top:6px}
+.flash{position:fixed;inset:0;background:#fff;z-index:5;pointer-events:none;animation:flash .9s ease-out forwards}
+.shake{animation:shake .45s}
+@keyframes slam{0%{transform:translateX(-130%) rotate(-10deg) scale(.5);opacity:0}65%{transform:translateX(5%) rotate(2deg) scale(1.06);opacity:1}100%{transform:none}}
+@keyframes drum{from{transform:scale(1) rotate(-2deg)}to{transform:scale(1.08) rotate(2deg)}}
+@keyframes champ{0%{transform:scale(0) rotate(-25deg)}60%{transform:scale(1.18) rotate(4deg)}100%{transform:none}}
+@keyframes grad{to{background-position:400% 0}}
+@keyframes flash{from{opacity:.9}to{opacity:0}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,-3px)}80%{transform:translate(4px,5px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -149,8 +167,8 @@ button:disabled{opacity:.45;cursor:default}
       <div class="gif" data-gif style="width:min(420px,82vw)"></div>
       <div class="qrbox" style="width:min(170px,40vw)"><img id="qr2" alt="Código QR de la encuesta"></div>
     </div>
-    <div id="hBanner" class="banner hide"></div>
-    <div class="card"><p class="secret" id="hSecret">Los resultados son secretos hasta el final</p><div id="hRes"></div><p class="status"><span id="hTotal">0</span> votos</p></div>
+    <div id="hBanner" class="stage hide"></div>
+    <div class="card" id="hResBox"><p class="secret" id="hSecret">Los resultados son secretos hasta el final</p><div id="hRes"></div><p class="status"><span id="hTotal">0</span> votos</p></div>
     <button class="ghost" id="newPoll" type="button" style="width:100%">Crear otra encuesta</button>
   </section>
 
@@ -173,7 +191,7 @@ button:disabled{opacity:.45;cursor:default}
       </div>
       <div class="gif" data-gif></div>
     </div>
-    <div id="pBanner" class="banner hide"></div>
+    <div id="pBanner" class="stage hide"></div>
     <div id="pResBox" class="card hide"><p class="secret" id="pSecret">Los resultados son secretos hasta el final</p><div id="pRes"></div><p class="status"><span id="pTotal">0</span> votos</p></div>
   </section>
   <p id="net" class="status"></p>
@@ -293,7 +311,7 @@ function showHost(){
   $('newPoll').onclick=()=>{location.hash=''};
   $('start').onclick=async()=>{$('start').disabled=true;$('start').textContent='Empezando…';try{const r=await send({k:'start',d:poll.d,s:key});if(!r.ok)throw new Error('HTTP '+r.status)}catch(e){$('start').disabled=false;$('start').textContent='No se pudo empezar, pulsa otra vez';$('net').textContent='Error: '+(e&&e.message||e)}};
   onUpdate=()=>{drawBars($('hRes'),$('hTotal'));if(startT!==null){$('hLobby').classList.add('hide');$('hLive').classList.remove('hide')}};
-  loop($('hTimer'),$('hBanner'),()=>{$('hLive').classList.add('hide')});
+  loop($('hTimer'),$('hBanner'),()=>{$('hLive').classList.add('hide')},$('hResBox'));
   connect(poll.t);onUpdate();
 }
 
@@ -328,17 +346,47 @@ function showVote(){
     if(startT!==null){$('pWait').classList.add('hide');$('pLive').classList.remove('hide')}
     paint();drawBars($('pRes'),$('pTotal'));
   };
-  loop($('pTimer'),$('pBanner'),()=>{$('pLive').classList.add('hide');$('pResBox').classList.remove('hide')});
+  loop($('pTimer'),$('pBanner'),()=>{$('pLive').classList.add('hide')},$('pResBox'));
   connect(poll.t);onUpdate();
 }
 
-function loop(timerEl,bannerEl,onEnd){
+const wait=ms=>new Promise(r=>setTimeout(r,reduce?Math.min(ms,300):ms));
+function countUp(el,n){const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/700);el.textContent=Math.round(n*k);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+function shake(){const m=document.querySelector('main');m.classList.remove('shake');void m.offsetWidth;m.classList.add('shake')}
+function boomAt(el,c){if(reduce)return;const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,c);burst(r.left+r.width*.2,r.top,COLORS[Math.random()*8|0]);burst(r.left+r.width*.8,r.top,COLORS[Math.random()*8|0])}
+async function reveal(stage,resBox){
+  const c=tally(),tot=c.reduce((a,b)=>a+b,0);
+  resBox.classList.add('hide');stage.classList.remove('hide');stage.innerHTML='';
+  const say=(txt,cls)=>{const d=document.createElement('div');d.className=cls;d.textContent=txt;stage.prepend(d);return d};
+  const t=say('¡Tiempo!','shout');shake();await wait(1300);t.remove();
+  if(!tot){say('No votó nadie','shout');resBox.classList.remove('hide');return}
+  const max=Math.max(...c),order=poll.o.map((o,i)=>({o,i,n:c[i]})).sort((a,b)=>a.n-b.n);
+  const losers=order.filter(x=>x.n<max),winners=order.filter(x=>x.n===max);
+  for(const x of losers){
+    const pos=1+c.filter(n=>n>x.n).length;
+    const d=document.createElement('div');d.className='rk';d.style.borderColor=COLORS[x.i%8];
+    d.innerHTML='<span class="pos"></span><span class="nm"></span><span class="n">0</span>';
+    d.querySelector('.pos').textContent=pos+'.º';d.querySelector('.nm').textContent=x.o;
+    stage.prepend(d);countUp(d.querySelector('.n'),x.n);shake();boomAt(d,COLORS[x.i%8]);
+    await wait(1700);
+  }
+  const drum=say(winners.length>1?'¡Hay empate en lo más alto!':'Y el ganador es…','drum');
+  if(!reduce)fxStart();await wait(2600);fxStop();drum.remove();
+  const ch=document.createElement('div');ch.className='champ';
+  ch.innerHTML='<div class="crown">1.º</div><div class="nm"></div><div class="vv"></div>';
+  ch.querySelector('.nm').textContent=winners.map(x=>x.o).join(' y ');
+  ch.querySelector('.vv').textContent=max+(max===1?' voto':' votos');
+  const fl=document.createElement('div');fl.className='flash';document.body.appendChild(fl);setTimeout(()=>fl.remove(),900);
+  stage.prepend(ch);shake();finale();boomAt(ch,'#ffc83d');setTimeout(()=>boomAt(ch,'#ff3d7f'),400);setTimeout(()=>boomAt(ch,'#2de2e6'),800);
+  await wait(2500);resBox.classList.remove('hide');
+}
+function loop(timerEl,bannerEl,onEnd,resBox){
   let running=false;
   setInterval(()=>{
     if(startT===null||ended)return;
     const s=left();
     if(s>0){if(!running){running=true;fxStart()}timerEl.textContent=fmt(s);timerEl.classList.toggle('hurry',s<=10)}
-    else{ended=true;fxStop();onEnd();bannerEl.textContent=winnerText();bannerEl.classList.remove('hide');if(running)finale();onUpdate()}
+    else{ended=true;fxStop();onEnd();onUpdate();reveal(bannerEl,resBox)}
   },250);
 }
 
