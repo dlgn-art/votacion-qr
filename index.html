@@ -216,7 +216,7 @@ function showHost(){
   const qr=qrcode(0,'M');qr.addData(link);qr.make();const src=qr.createDataURL(8,2);$('qr').src=src;$('qr2').src=src;
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('copy').textContent='¡Copiado!'}catch{$('copy').textContent='Mantén pulsado el enlace'}};
   $('newPoll').onclick=()=>{location.hash=''};
-  $('start').onclick=async()=>{$('start').disabled=true;$('start').textContent='Empezando…';try{const r=await send({k:'start',d:poll.d});if(!r.ok)throw 0}catch{$('start').disabled=false;$('start').textContent='No se pudo empezar, pulsa otra vez'}};
+  $('start').onclick=async()=>{$('start').disabled=true;$('start').textContent='Empezando…';try{const r=await send({k:'start',d:poll.d});if(!r.ok)throw new Error('HTTP '+r.status)}catch(e){$('start').disabled=false;$('start').textContent='No se pudo empezar, pulsa otra vez';$('net').textContent='Error: '+(e&&e.message||e)}};
   onUpdate=()=>{drawBars($('hRes'),$('hTotal'));if(startT!==null){$('hLobby').classList.add('hide');$('hLive').classList.remove('hide')}};
   loop($('hTimer'),$('hBanner'),()=>{$('hLive').classList.add('hide')});
   connect(poll.t);onUpdate();
@@ -230,8 +230,8 @@ function showVote(){
   $('pOpts').innerHTML=poll.o.map((_,i)=>`<button class="opt" style="border-color:${COLORS[i%8]}"></button>`).join('');
   [...$('pOpts').children].forEach((b,i)=>{b.textContent=poll.o[i];b.onclick=async()=>{
     if(voted)return;voted=true;[...$('pOpts').children].forEach(x=>x.disabled=true);b.style.background=COLORS[i%8];b.style.color='#1a0d3a';
-    try{const r=await send({k:'vote',i,u:me});if(!r.ok)throw 0;$('pOpts').classList.add('hide');$('pDone').classList.remove('hide');$('pResBox').classList.remove('hide');if(!reduce)burst(W/2,H/3,COLORS[i%8])}
-    catch{voted=false;[...$('pOpts').children].forEach(x=>{x.disabled=false;x.style.background='';x.style.color=''});$('net').textContent='No se pudo enviar el voto. Prueba otra vez.'}
+    try{const r=await send({k:'vote',i,u:me});if(!r.ok)throw new Error('HTTP '+r.status);$('pOpts').classList.add('hide');$('pDone').classList.remove('hide');$('pResBox').classList.remove('hide');if(!reduce)burst(W/2,H/3,COLORS[i%8])}
+    catch(e){voted=false;[...$('pOpts').children].forEach(x=>{x.disabled=false;x.style.background='';x.style.color=''});$('net').textContent='No se pudo enviar el voto. Prueba otra vez. ('+(e&&e.message||e)+')'}
   }});
   onUpdate=()=>{
     if(votes.has(me)&&!voted){voted=true;$('pOpts').classList.add('hide');$('pDone').classList.remove('hide');$('pResBox').classList.remove('hide')}
