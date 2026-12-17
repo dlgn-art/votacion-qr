@@ -6,6 +6,9 @@
 <title>Votación con QR</title>
 <meta name="description" content="Crea una encuesta, comparte el código QR y vota desde el móvil con cuenta atrás y fuegos artificiales.">
 <meta name="theme-color" content="#160b33">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap">
 <style>
@@ -59,6 +62,40 @@ button:disabled{opacity:.45;cursor:default}
 .status{font-size:14px;color:var(--mute);text-align:center;margin-top:8px}
 .err{color:#ffb3c8}
 .hide{display:none!important}
+.bar.mystery .fill{transition:width .8s ease-in-out;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.25) 0 8px,transparent 8px 16px)!important;background-size:200% 100%;animation:slide 1s linear infinite}
+@keyframes slide{to{background-position:-46px 0}}
+.secret{font-size:14px;text-align:center;color:var(--mute);margin:0 0 4px}
+.gif{margin:14px auto;width:min(300px,78vw);aspect-ratio:1/1;border-radius:22px;background:#0d0626;border:2px solid var(--line);position:relative;overflow:hidden}
+.gif svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s}
+.gif svg.on{opacity:1}
+.gif p{position:absolute;left:0;right:0;bottom:8px;margin:0;text-align:center;font:800 18px "Baloo 2",sans-serif;color:var(--gold)}
+.spin{animation:spin 6s linear infinite;transform-origin:150px 110px}
+.wob{animation:wob .6s ease-in-out infinite alternate;transform-origin:150px 230px}
+.kick{animation:kick .3s ease-in-out infinite alternate;transform-origin:center top;transform-box:fill-box}
+.kick2{animation:kick .3s ease-in-out infinite alternate-reverse;transform-origin:center top;transform-box:fill-box}
+.fly{animation:fly 1.2s ease-in-out infinite alternate}
+.flame{animation:flame .12s linear infinite alternate;transform-origin:150px 205px}
+.stars{animation:stars 1s linear infinite}
+.wave{animation:wave .5s ease-in-out infinite alternate;transform-origin:212px 190px}
+.blink{animation:blink 3s infinite;transform-origin:center;transform-box:fill-box}
+.shine{animation:shine 1.6s ease-in-out infinite}
+.twk{animation:twk 1s ease-in-out infinite alternate;transform-origin:center;transform-box:fill-box}
+.twk:nth-of-type(2n){animation-delay:-.5s}
+.jump{animation:jump .7s cubic-bezier(.3,0,.7,1) infinite alternate}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes wob{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
+@keyframes kick{from{transform:rotate(-25deg)}to{transform:rotate(25deg)}}
+@keyframes fly{from{transform:translateY(12px)}to{transform:translateY(-12px)}}
+@keyframes flame{from{transform:scaleY(.7)}to{transform:scaleY(1.3)}}
+@keyframes stars{from{transform:translateY(-60px)}to{transform:translateY(0)}}
+@keyframes wave{from{transform:rotate(-30deg)}to{transform:rotate(20deg)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes shine{from{transform:translateX(-160px) skewX(-20deg)}to{transform:translateX(160px) skewX(-20deg)}}
+@keyframes twk{from{transform:scale(.4);opacity:.3}to{transform:scale(1.2);opacity:1}}
+@keyframes jump{from{transform:translateY(0)}to{transform:translateY(-50px)}}
+.pin{max-width:360px;margin:40px auto;text-align:center}
+.pin input{text-align:center;font-size:28px;letter-spacing:.3em}
+#install{margin-top:12px;width:100%}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -66,6 +103,15 @@ button:disabled{opacity:.45;cursor:default}
 <canvas id="fx"></canvas>
 <main>
   <!-- Crear encuesta -->
+  <section id="vPin" class="hide">
+    <form id="fPin" class="card pin">
+      <h2>Zona del organizador</h2>
+      <p class="mute">Solo el organizador puede crear encuestas. Escribe tu PIN.</p>
+      <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="PIN">
+      <p id="pinErr" class="err hide" style="margin-top:10px">PIN incorrecto</p>
+      <button class="big" style="margin-top:14px">Entrar</button>
+    </form>
+  </section>
   <section id="vCreate" class="hide">
     <h1>Votación con QR</h1>
     <p class="mute">Escribe la pregunta y las opciones. Te daremos un código QR para que la gente vote desde su móvil.</p>
@@ -85,6 +131,8 @@ button:disabled{opacity:.45;cursor:default}
       <p id="cErr" class="err hide" style="margin-top:12px"></p>
       <button class="big" style="margin-top:18px">Crear encuesta y QR</button>
     </form>
+    <button class="ghost hide" id="install" type="button">Instalar la app en este dispositivo</button>
+    <p id="installTip" class="status">Para tenerla como app en el ordenador: en Chrome o Edge, pulsa el icono de instalar de la barra de direcciones. En Android: menú ⋮ → Añadir a pantalla de inicio.</p>
   </section>
 
   <!-- Pantalla del organizador -->
@@ -98,10 +146,11 @@ button:disabled{opacity:.45;cursor:default}
     </div>
     <div id="hLive" class="hide">
       <div class="timer" id="hTimer">2:00</div>
+      <div class="gif" data-gif></div>
       <div class="qrbox" style="width:min(170px,40vw)"><img id="qr2" alt="Código QR de la encuesta"></div>
     </div>
     <div id="hBanner" class="banner hide"></div>
-    <div class="card"><div id="hRes"></div><p class="status"><span id="hTotal">0</span> votos</p></div>
+    <div class="card"><p class="secret" id="hSecret">Los resultados son secretos hasta el final</p><div id="hRes"></div><p class="status"><span id="hTotal">0</span> votos</p></div>
     <button class="ghost" id="newPoll" type="button" style="width:100%">Crear otra encuesta</button>
   </section>
 
@@ -117,9 +166,10 @@ button:disabled{opacity:.45;cursor:default}
       <div class="timer" id="pTimer">2:00</div>
       <div id="pOpts" class="opts"></div>
       <div id="pDone" class="banner hide" style="font-size:30px">¡Voto registrado!</div>
+      <div class="gif" data-gif></div>
     </div>
     <div id="pBanner" class="banner hide"></div>
-    <div id="pResBox" class="card hide"><div id="pRes"></div><p class="status"><span id="pTotal">0</span> votos</p></div>
+    <div id="pResBox" class="card hide"><p class="secret" id="pSecret">Los resultados son secretos hasta el final</p><div id="pRes"></div><p class="status"><span id="pTotal">0</span> votos</p></div>
   </section>
   <p id="net" class="status"></p>
 </main>
@@ -135,7 +185,10 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const enc=o=>{const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const dec=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');const bin=atob(s);return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0))))};
 const rid=n=>{const a='abcdefghijkmnpqrstuvwxyz23456789';let s='';crypto.getRandomValues(new Uint8Array(n)).forEach(v=>s+=a[v%a.length]);return s};
-const base=location.href.split('#')[0];
+const base=location.href.split('#')[0].split('?')[0];
+const h53=(str,seed=7)=>{let a=0xdeadbeef^seed,b=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (4294967296*(2097151&b)+(a>>>0)).toString(36)};
+const PIN_HASH='d435faaaf5626aa1cd74a2f3463a9588323b11e6287cd3bf769116a5396b891f';
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
 // ---------- fuegos artificiales y confeti ----------
@@ -173,7 +226,7 @@ function connect(topic){
     if(m.time&&(m.event==='open'||m.event==='keepalive'))skew=Date.now()/1000-m.time;
     if(m.event!=='message'||seen.has(m.id))return;seen.add(m.id);
     let d;try{d=JSON.parse(m.message)}catch{return}
-    if(d.k==='start'&&startT===null){startT=m.time;dur=+d.d||poll.d||120}
+    if(d.k==='start'&&startT===null&&(!poll.kh||(typeof d.s==='string'&&h53(d.s)===poll.kh))){startT=m.time;dur=+d.d||poll.d||120}
     else if(d.k==='vote'&&typeof d.u==='string'&&Number.isInteger(d.i)&&d.i>=0&&d.i<poll.o.length){
       if(startT!==null&&m.time>=startT-1&&m.time<=startT+dur+2)votes.set(d.u,d.i);
       else if(startT===null)pending.push([m.time,d]);
@@ -192,12 +245,25 @@ function tally(){const c=poll.o.map(()=>0);votes.forEach(i=>c[i]++);return c}
 function drawBars(el,totalEl){
   const c=tally(),tot=c.reduce((a,b)=>a+b,0),max=Math.max(...c);
   totalEl.textContent=tot;
+  el.classList.toggle('hidden',!ended);
   if(el.children.length!==poll.o.length){el.innerHTML=poll.o.map((_,i)=>`<div class="bar"><div class="t"><span></span><span></span></div><div class="track"><div class="fill" style="background:${COLORS[i%8]}"></div></div></div>`).join('');poll.o.forEach((o,i)=>el.children[i].querySelector('span').textContent=o)}
-  c.forEach((n,i)=>{const b=el.children[i];b.querySelector('.t span:last-child').textContent=n+(tot?' · '+Math.round(n*100/tot)+'%':'');b.querySelector('.fill').style.width=(tot?n*100/tot:0)+'%';b.classList.toggle('win',ended&&tot>0&&n===max)});
+  if(!ended){[...el.children].forEach(b=>{b.classList.add('mystery');b.querySelector('.t span:last-child').textContent='?';b.querySelector('.fill').style.width=(15+Math.random()*80)+'%'});return}
+  c.forEach((n,i)=>{const b=el.children[i];b.classList.remove('mystery');b.querySelector('.t span:last-child').textContent=n+(tot?' · '+Math.round(n*100/tot)+'%':'');b.querySelector('.fill').style.width=(tot?n*100/tot:0)+'%';b.classList.toggle('win',tot>0&&n===max)});
+  document.querySelectorAll('.secret').forEach(e=>e.textContent='Resultados finales');
 }
+setInterval(()=>{if(!ended&&poll){for(const id of['hRes','pRes']){const el=$(id);if(el&&el.children.length)drawBars(el,$(id==='hRes'?'hTotal':'pTotal'))}}},1100);
 function winnerText(){const c=tally(),tot=c.reduce((a,b)=>a+b,0);if(!tot)return 'No votó nadie';const max=Math.max(...c),w=poll.o.filter((_,i)=>c[i]===max);return w.length>1?'¡Empate! '+w.join(' y '):'¡Gana '+w[0]+'!'}
 
 // ---------- vistas ----------
+async function gate(){
+  let ok=false;try{ok=localStorage.getItem('orgPin')===PIN_HASH}catch{}
+  if(ok)return showCreate();
+  $('vPin').classList.remove('hide');$('pinIn').focus();
+  $('fPin').onsubmit=async e=>{e.preventDefault();const hsh=await sha('votacion-qr:'+$('pinIn').value.trim());
+    if(hsh!==PIN_HASH){$('pinErr').classList.remove('hide');$('pinIn').value='';return}
+    try{localStorage.setItem('orgPin',hsh)}catch{}
+    $('vPin').classList.add('hide');showCreate()};
+}
 function showCreate(){
   $('vCreate').classList.remove('hide');
   const list=$('optList');
@@ -208,18 +274,19 @@ function showCreate(){
     e.preventDefault();
     const q=$('q').value.trim(),o=[...list.querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean);
     if(!q||o.length<2){$('cErr').textContent='Escribe una pregunta y al menos 2 opciones.';$('cErr').classList.remove('hide');return}
-    const p={q,o,d:+$('dur').value,t:'cena-voto-'+rid(18)};
+    const k=rid(16),p={q,o,d:+$('dur').value,t:'cena-voto-'+rid(18),kh:h53(k),k};
     location.hash='h='+enc(p);
   };
 }
 
 function showHost(){
   $('vHost').classList.remove('hide');$('hQ').textContent=poll.q;
-  const link=base+'#v='+enc(poll);$('vLink').textContent=link;
+  const {k:key,...pub}=poll,link=base+'#v='+enc(pub);$('vLink').textContent=link;
   const qr=qrcode(0,'M');qr.addData(link);qr.make();const src=qr.createDataURL(8,2);$('qr').src=src;$('qr2').src=src;
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('copy').textContent='¡Copiado!'}catch{$('copy').textContent='Mantén pulsado el enlace'}};
+  if(!poll.k){$('hLobby').innerHTML='<p class="err">Este enlace no es del organizador.</p>'}
   $('newPoll').onclick=()=>{location.hash=''};
-  $('start').onclick=async()=>{$('start').disabled=true;$('start').textContent='Empezando…';try{const r=await send({k:'start',d:poll.d});if(!r.ok)throw new Error('HTTP '+r.status)}catch(e){$('start').disabled=false;$('start').textContent='No se pudo empezar, pulsa otra vez';$('net').textContent='Error: '+(e&&e.message||e)}};
+  $('start').onclick=async()=>{$('start').disabled=true;$('start').textContent='Empezando…';try{const r=await send({k:'start',d:poll.d,s:key});if(!r.ok)throw new Error('HTTP '+r.status)}catch(e){$('start').disabled=false;$('start').textContent='No se pudo empezar, pulsa otra vez';$('net').textContent='Error: '+(e&&e.message||e)}};
   onUpdate=()=>{drawBars($('hRes'),$('hTotal'));if(startT!==null){$('hLobby').classList.add('hide');$('hLive').classList.remove('hide')}};
   loop($('hTimer'),$('hBanner'),()=>{$('hLive').classList.add('hide')});
   connect(poll.t);onUpdate();
@@ -255,13 +322,61 @@ function loop(timerEl,bannerEl,onEnd){
   },250);
 }
 
+
+// ---------- "GIFs" animados ----------
+const SCENES=[
+['¡Que empiece la fiesta!',`<defs><radialGradient id="gb" cx=".35" cy=".35"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#9aa3c7"/><stop offset="1" stop-color="#3b3f63"/></radialGradient></defs>
+<g class="spin">${[0,45,90,135,180,225,270,315].map((a,i)=>`<path d="M150 110 L${150+200*Math.cos(a*Math.PI/180)} ${110+200*Math.sin(a*Math.PI/180)} L${150+200*Math.cos((a+12)*Math.PI/180)} ${110+200*Math.sin((a+12)*Math.PI/180)}Z" fill="${COLORS[i]}" opacity=".35"/>`).join('')}</g>
+<line x1="150" y1="0" x2="150" y2="55" stroke="#ccc" stroke-width="3"/>
+<circle cx="150" cy="110" r="56" fill="url(#gb)"/>
+<g stroke="#2a2d4a" stroke-width="2" fill="none" opacity=".7"><ellipse cx="150" cy="110" rx="56" ry="18"/><ellipse cx="150" cy="110" rx="56" ry="38"/><ellipse cx="150" cy="110" rx="18" ry="56"/><ellipse cx="150" cy="110" rx="38" ry="56"/></g>
+${[[60,200],[240,190],[90,60],[220,50],[150,220]].map(([x,y])=>`<path class="twk" d="M${x} ${y-10}l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#ffc83d"/>`).join('')}`],
+['¡Baila, baila!',`<g class="wob"><path d="M150 50 L215 215 L85 215 Z" fill="#ffc83d"/><path d="M80 210 Q150 240 220 210 L215 225 Q150 255 85 225Z" fill="#e08a2c"/>
+<circle cx="135" cy="160" r="12" fill="#d6304f"/><circle cx="170" cy="185" r="10" fill="#d6304f"/><circle cx="125" cy="200" r="9" fill="#d6304f"/>
+<g class="blink"><circle cx="138" cy="120" r="7" fill="#1a0d3a"/><circle cx="163" cy="120" r="7" fill="#1a0d3a"/></g><path d="M138 138 Q150 150 163 138" stroke="#1a0d3a" stroke-width="4" fill="none" stroke-linecap="round"/>
+<rect class="kick" x="115" y="228" width="8" height="40" rx="4" fill="#fff8ec"/><rect class="kick2" x="178" y="228" width="8" height="40" rx="4" fill="#fff8ec"/></g>`],
+['¡Despegamos!',`<g class="stars">${Array.from({length:24},(_,i)=>`<circle cx="${(i*53)%300}" cy="${(i*97)%360-30}" r="${1+i%3}" fill="#fff" opacity=".7"/>`).join('')}</g>
+<g class="fly"><g class="flame"><path d="M135 205 Q150 270 165 205Z" fill="#ff8a3d"/><path d="M142 205 Q150 245 158 205Z" fill="#ffc83d"/></g>
+<path d="M150 40 Q185 90 180 205 L120 205 Q115 90 150 40Z" fill="#fff8ec"/><path d="M120 160 L95 215 L122 200Z" fill="#ff3d7f"/><path d="M180 160 L205 215 L178 200Z" fill="#ff3d7f"/>
+<circle cx="150" cy="120" r="17" fill="#2de2e6" stroke="#b07cff" stroke-width="5"/></g>`],
+['¡Hola, votante!',`<path d="M95 260 Q90 170 150 170 Q210 170 205 260Z" fill="#ff8a3d"/>
+<g class="wave"><path d="M200 200 Q240 170 235 120" stroke="#ff8a3d" stroke-width="22" fill="none" stroke-linecap="round"/><circle cx="235" cy="115" r="16" fill="#ffb066"/></g>
+<path d="M95 110 L105 45 L140 85Z M205 110 L195 45 L160 85Z" fill="#ff8a3d"/><circle cx="150" cy="120" r="58" fill="#ff8a3d"/>
+<g class="blink"><ellipse cx="128" cy="112" rx="8" ry="11" fill="#1a0d3a"/><ellipse cx="172" cy="112" rx="8" ry="11" fill="#1a0d3a"/></g>
+<path d="M144 132 L156 132 L150 140Z" fill="#ff3d7f"/><path d="M150 140 Q140 152 130 146 M150 140 Q160 152 170 146" stroke="#1a0d3a" stroke-width="3" fill="none"/>
+<g stroke="#fff8ec" stroke-width="2"><path d="M110 135 L75 128 M110 142 L75 146 M190 135 L225 128 M190 142 L225 146"/></g>`],
+['¿Quién ganará?',`<defs><clipPath id="cup"><path d="M95 50 H205 Q205 150 150 165 Q95 150 95 50Z"/></clipPath></defs>
+<g class="jump"><path d="M95 65 Q55 65 60 100 Q65 125 100 125 M205 65 Q245 65 240 100 Q235 125 200 125" stroke="#ffc83d" stroke-width="10" fill="none"/>
+<path d="M95 50 H205 Q205 150 150 165 Q95 150 95 50Z" fill="#ffc83d"/><g clip-path="url(#cup)"><rect class="shine" x="130" y="30" width="30" height="160" fill="#fff" opacity=".6"/></g>
+<rect x="138" y="160" width="24" height="35" fill="#e0a92c"/><rect x="110" y="195" width="80" height="22" rx="5" fill="#b07cff"/>
+<text x="150" y="120" font-size="44" font-weight="800" text-anchor="middle" fill="#e08a2c" font-family="Baloo 2,sans-serif">?</text></g>
+${[[50,40],[250,60],[40,200],[260,210]].map(([x,y])=>`<path class="twk" d="M${x} ${y-10}l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#2de2e6"/>`).join('')}`]
+];
+let gifN=0;
+function gifs(){
+  document.querySelectorAll('[data-gif]').forEach(box=>{
+    if(box.dataset.on)return;box.dataset.on=1;
+    const n=++gifN;box.innerHTML=SCENES.map(([,svg])=>`<svg viewBox="0 0 300 300" aria-hidden="true">${svg.replace(/\b(gb|cup)\b/g,m=>m+n)}</svg>`).join('')+'<p></p>';
+    let i=Math.random()*SCENES.length|0;
+    const show=()=>{[...box.querySelectorAll('svg')].forEach((s,j)=>s.classList.toggle('on',j===i));box.querySelector('p').textContent=SCENES[i][0];i=(i+1)%SCENES.length};
+    show();setInterval(show,4500);
+  });
+}
+gifs();
+
+// ---------- instalar como app ----------
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('install').classList.remove('hide');$('installTip').classList.add('hide')});
+$('install').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('install').classList.add('hide')};
+
 // ---------- arranque ----------
 const h=location.hash.slice(1);
 try{
   if(h.startsWith('h=')){poll=dec(h.slice(2));dur=poll.d||120;showHost()}
   else if(h.startsWith('v=')){poll=dec(h.slice(2));dur=poll.d||120;showVote()}
-  else showCreate();
-}catch(e){showCreate();$('cErr').textContent='Ese enlace no es válido. Crea una encuesta nueva.';$('cErr').classList.remove('hide')}
+  else gate();
+}catch(e){gate();$('cErr').textContent='Ese enlace no es válido. Crea una encuesta nueva.';$('cErr').classList.remove('hide')}
 addEventListener('hashchange',()=>location.reload());
 }
 </script>
