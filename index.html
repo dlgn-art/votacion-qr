@@ -106,9 +106,9 @@ button:disabled{opacity:.45;cursor:default}
   <section id="vPin" class="hide">
     <form id="fPin" class="card pin">
       <h2>Zona del organizador</h2>
-      <p class="mute">Solo el organizador puede crear encuestas. Escribe tu PIN.</p>
-      <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="PIN">
-      <p id="pinErr" class="err hide" style="margin-top:10px">PIN incorrecto</p>
+      <p class="mute">Solo el organizador puede crear encuestas. Escribe tu contraseña.</p>
+      <input id="pinIn" type="password" autocomplete="off" autocapitalize="off" maxlength="30" aria-label="Contraseña">
+      <p id="pinErr" class="err hide" style="margin-top:10px">Contraseña incorrecta</p>
       <button class="big" style="margin-top:14px">Entrar</button>
     </form>
   </section>
@@ -187,7 +187,7 @@ const dec=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');const bin=atob(s);return J
 const rid=n=>{const a='abcdefghijkmnpqrstuvwxyz23456789';let s='';crypto.getRandomValues(new Uint8Array(n)).forEach(v=>s+=a[v%a.length]);return s};
 const base=location.href.split('#')[0].split('?')[0];
 const h53=(str,seed=7)=>{let a=0xdeadbeef^seed,b=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (4294967296*(2097151&b)+(a>>>0)).toString(36)};
-const PIN_HASH='d435faaaf5626aa1cd74a2f3463a9588323b11e6287cd3bf769116a5396b891f';
+const PIN_HASH='721233e7de1c8b825d49eac9030bc0248f2313e67c8989d22db049708a1db13b';
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
@@ -259,7 +259,7 @@ async function gate(){
   let ok=false;try{ok=localStorage.getItem('orgPin')===PIN_HASH}catch{}
   if(ok)return showCreate();
   $('vPin').classList.remove('hide');$('pinIn').focus();
-  $('fPin').onsubmit=async e=>{e.preventDefault();const hsh=await sha('votacion-qr:'+$('pinIn').value.trim());
+  $('fPin').onsubmit=async e=>{e.preventDefault();const hsh=await sha('votacion-qr:'+$('pinIn').value.trim().toLowerCase());
     if(hsh!==PIN_HASH){$('pinErr').classList.remove('hide');$('pinIn').value='';return}
     try{localStorage.setItem('orgPin',hsh)}catch{}
     $('vPin').classList.add('hide');showCreate()};
