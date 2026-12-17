@@ -1,4 +1,4 @@
-# Votación con QR
+# Los Premios · votación con QR
 
 Crea una encuesta, enseña el código QR y la gente vota desde el móvil. La votación dura el tiempo elegido (2 minutos por defecto) con fuegos artificiales y confeti, y al final se anuncia la opción ganadora.
 

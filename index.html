@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Votación con QR</title>
-<meta name="description" content="Crea una encuesta, comparte el código QR y vota desde el móvil con cuenta atrás y fuegos artificiales.">
+<title>Premios · Votación con QR</title>
+<meta name="description" content="Vota los premios desde el móvil con un código QR, cuenta atrás y fuegos artificiales.">
 <meta name="theme-color" content="#160b33">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -117,30 +117,60 @@ button:disabled{opacity:.45;cursor:default}
 @keyframes flash{from{opacity:.9}to{opacity:0}}
 @keyframes shake{0%,100%{transform:none}20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,-3px)}80%{transform:translate(4px,5px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+main.wide{max-width:960px}
+.qrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:10px 0 16px}
+.qrcard{text-align:center}
+.qrcard h3{font:800 26px "Baloo 2",sans-serif;margin:0 0 4px}
+.qrcard .qrbox{width:min(280px,72vw);margin:8px auto}
+.qrcard code{display:block;font-size:12px;overflow-wrap:anywhere;color:var(--mute);margin-bottom:8px}
+.awlist{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.awlist li{padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.22);font-weight:800}
+.steps{display:flex;gap:6px;justify-content:center;margin:2px 0 10px}
+.steps i{width:34px;height:8px;border-radius:4px;background:var(--line)}
+.steps i.on{background:var(--gold)}.steps i.done{background:var(--cyan)}
+.award{text-align:center;margin-bottom:12px}
+.award .tro{font-size:46px;line-height:1;display:inline-block;animation:jump .7s cubic-bezier(.3,0,.7,1) infinite alternate}
+.award .num{color:var(--mute);font-weight:800;margin:6px 0 0}
+.award h2{color:var(--gold);margin:4px 0 0;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:48vh;overflow:auto;padding:4px 2px;margin-top:10px}
+.nb{background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:16px;min-height:52px;text-align:left;padding:10px 12px}
+.nb.sel{background:var(--gold);color:#1a0d3a;border-color:var(--gold);transform:scale(1.03)}
+.pager{display:flex;gap:10px;margin-top:14px}
+.pager button{flex:1}
+.glow{animation:pulse 1s infinite}
+.timer.sm{font-size:clamp(40px,12vw,64px)}
+.mine{display:grid;gap:8px;text-align:left;margin:12px 0}
+.mine div{padding:10px 14px;border-radius:14px;background:rgba(0,0,0,.25)}
+.mine b{color:var(--gold)}
+.fin{font:800 clamp(80px,26vw,170px)/1 "Baloo 2",sans-serif;text-align:center;background:linear-gradient(90deg,var(--gold),var(--pink),var(--cyan),var(--gold));background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:champ 1.1s cubic-bezier(.2,1.6,.4,1) both,grad 3s linear infinite}
+.wins{display:grid;gap:10px;margin:14px 0}
+.wins div{padding:14px 16px;border-radius:18px;background:var(--card);border:2px solid var(--gold);animation:slam .65s cubic-bezier(.2,1.5,.4,1) both}
+.wins div:nth-child(2){animation-delay:.25s}.wins div:nth-child(3){animation-delay:.5s}
+.wins small{display:block;color:var(--mute);font-weight:800}
+.wins strong{font:800 26px "Baloo 2",sans-serif;color:var(--gold)}
+.count{text-align:center;font-weight:800;font-size:20px}
 </style>
 </head>
 <body>
 <canvas id="fx"></canvas>
 <main>
-  <!-- Crear encuesta -->
+  <!-- Contraseña del organizador -->
   <section id="vPin" class="hide">
     <form id="fPin" class="card pin">
       <h2>Zona del organizador</h2>
-      <p class="mute">Solo el organizador puede crear encuestas. Escribe tu contraseña.</p>
+      <p class="mute">Solo el organizador puede crear la votación. Escribe tu contraseña.</p>
       <input id="pinIn" type="password" autocomplete="off" autocapitalize="off" maxlength="30" aria-label="Contraseña">
       <p id="pinErr" class="err hide" style="margin-top:10px">Contraseña incorrecta</p>
       <button class="big" style="margin-top:14px">Entrar</button>
     </form>
   </section>
+
+  <!-- Crear votación -->
   <section id="vCreate" class="hide">
-    <h1>Votación con QR</h1>
-    <p class="mute">Escribe la pregunta y las opciones. Te daremos un código QR para que la gente vote desde su móvil.</p>
+    <h1>Los Premios</h1>
+    <p class="mute">Tres premios, una votación. Cada persona elige un nombre por premio desde su móvil.</p>
     <form id="fCreate" class="card">
-      <label for="q">Pregunta</label>
-      <input id="q" maxlength="140" placeholder="¿Qué cenamos el viernes?" required>
-      <label>Opciones</label>
-      <div id="optList"></div>
-      <button type="button" class="ghost" id="addOpt">+ Añadir opción</button>
+      <ul class="awlist" id="awList"></ul>
       <label for="dur">Tiempo para votar</label>
       <select id="dur">
         <option value="60">1 minuto</option>
@@ -148,53 +178,78 @@ button:disabled{opacity:.45;cursor:default}
         <option value="180">3 minutos</option>
         <option value="300">5 minutos</option>
       </select>
-      <p id="cErr" class="err hide" style="margin-top:12px"></p>
-      <button class="big" style="margin-top:18px">Crear encuesta y QR</button>
+      <button class="big" style="margin-top:18px">Crear votación y códigos QR</button>
     </form>
     <button class="ghost hide" id="install" type="button">Instalar la app en este dispositivo</button>
     <p id="installTip" class="status">Para tenerla como app en el ordenador: en Chrome o Edge, pulsa el icono de instalar de la barra de direcciones. En Android: menú ⋮ → Añadir a pantalla de inicio.</p>
   </section>
 
-  <!-- Pantalla del organizador -->
+  <!-- Organizador: los dos QR -->
   <section id="vHost" class="hide">
-    <h2 id="hQ"></h2>
-    <div id="hLobby">
-      <p class="mute">Que la gente escanee el código. Cuando estén todos, pulsa Empezar.</p>
-      <div class="qrbox"><img id="qr" alt="Código QR de la encuesta"></div>
-      <div class="link card" style="padding:12px"><code id="vLink"></code><button class="ghost" id="copy" type="button">Copiar</button></div>
-      <button class="big" id="start" type="button">¡Empezar votación!</button>
+    <h1 class="center">Los Premios</h1>
+    <p class="mute center">Que la gente escanee el QR de <b>Votar</b>. Cuando estén todos, pulsa Empezar.</p>
+    <div class="qrs">
+      <div class="card qrcard"><h3>📱 Votar</h3><div class="qrbox"><img id="qrV" alt="Código QR para votar"></div><code id="lnkV"></code><button class="ghost" type="button" data-copy="lnkV">Copiar enlace</button></div>
+      <div class="card qrcard"><h3>🏆 Resultados</h3><div class="qrbox"><img id="qrR" alt="Código QR para ver los resultados"></div><code id="lnkR"></code><button class="ghost" type="button" data-copy="lnkR">Copiar enlace</button></div>
     </div>
-    <div id="hLive" class="hide">
-      <div class="timer" id="hTimer">2:00</div>
-      <div class="gif" data-gif style="width:min(420px,82vw)"></div>
-      <div class="qrbox" style="width:min(170px,40vw)"><img id="qr2" alt="Código QR de la encuesta"></div>
-    </div>
-    <div id="hBanner" class="stage hide"></div>
-    <div class="card" id="hResBox"><p class="secret" id="hSecret">Los resultados son secretos hasta el final</p><div id="hRes"></div><p class="status"><span id="hTotal">0</span> votos</p></div>
-    <button class="ghost" id="newPoll" type="button" style="width:100%">Crear otra encuesta</button>
+    <button class="big" id="start" type="button">¡Empezar votación!</button>
+    <button class="ghost" id="newPoll" type="button" style="width:100%;margin-top:12px">Crear otra votación</button>
   </section>
 
-  <!-- Pantalla de votante -->
+  <!-- Resultados (pantalla grande del organizador y QR de resultados) -->
+  <section id="vRes" class="hide">
+    <div id="rWait">
+      <h1 class="center">Los Premios</h1>
+      <p id="rNotYet" class="mute center">La votación todavía no ha empezado. Esta pantalla se pondrá en marcha sola.</p>
+      <div id="rLive" class="hide">
+        <div class="timer" id="rTimer">2:00</div>
+        <p class="secret">Los resultados son secretos hasta el final</p>
+      </div>
+      <p class="count"><span id="rCount">0</span> personas han votado</p>
+      <div class="gif" data-gif style="width:min(420px,82vw)"></div>
+      <div id="rQr" class="hide center"><p class="mute" style="margin:0">¿Aún no has votado? Escanea:</p><div class="qrbox" style="width:min(170px,40vw)"><img id="qrV2" alt="Código QR para votar"></div></div>
+    </div>
+    <div id="rShow" class="hide">
+      <div class="steps" id="rSteps"></div>
+      <div id="rStage" class="stage"></div>
+      <div class="pager hide" id="rNav"><button class="ghost" id="rPrev" type="button">← Anterior</button><button class="big" id="rNext" type="button" style="width:auto">Siguiente premio →</button></div>
+    </div>
+  </section>
+
+  <!-- Votante -->
   <section id="vVote" class="hide">
-    <h2 id="pQ"></h2>
     <div id="pWait" class="card center">
+      <h2>Los Premios</h2>
       <div class="wait"><i></i><i></i><i></i></div>
       <p>Esperando a que empiece la votación…</p>
       <p class="mute">No cierres esta página.</p>
     </div>
     <div id="pLive" class="hide">
-      <div class="timer" id="pTimer">2:00</div>
-      <div id="pOpts" class="opts"></div>
-      <div id="pDone" class="card center hide">
+      <div class="timer sm" id="pTimer">2:00</div>
+      <div id="pPages">
+        <div class="steps" id="pSteps"></div>
+        <div class="award"><span class="tro">🏆</span><p class="num" id="pNum"></p><h2 id="pAward"></h2></div>
+        <input id="pSearch" type="search" placeholder="Busca un nombre…" aria-label="Buscar nombre" autocomplete="off">
+        <p id="pPicked" class="center" style="margin:10px 0 0;font-weight:800"></p>
+        <p id="pLocked" class="mute center hide" style="margin:6px 0 0">Últimos 30 segundos: ya no se puede cambiar el voto.</p>
+        <div class="names" id="pNames"></div>
+        <div class="pager"><button class="ghost" id="pPrev" type="button">← Anterior</button><button id="pNext" type="button">Siguiente →</button></div>
+      </div>
+      <div id="pFin" class="card center hide">
+        <div class="fin" style="font-size:clamp(64px,20vw,110px)">FIN</div>
         <div class="banner" style="font-size:30px">¡Ya has votado!</div>
-        <p id="pMine" class="mute"></p>
-        <button class="ghost" id="pChange" type="button">Cambiar mi voto</button>
-        <p id="pLocked" class="mute hide">Últimos 30 segundos: ya no se puede cambiar el voto.</p>
+        <div class="mine" id="pMine"></div>
+        <button class="ghost" id="pChange" type="button">Cambiar mis votos</button>
+        <p id="pLocked2" class="mute hide">Últimos 30 segundos: ya no se pueden cambiar los votos.</p>
       </div>
       <div class="gif" data-gif></div>
     </div>
-    <div id="pBanner" class="stage hide"></div>
-    <div id="pResBox" class="card hide"><p class="secret" id="pSecret">Los resultados son secretos hasta el final</p><div id="pRes"></div><p class="status"><span id="pTotal">0</span> votos</p></div>
+    <div id="pEnd" class="card center hide">
+      <div class="shout" style="font-size:clamp(44px,13vw,80px)">¡Tiempo!</div>
+      <p>La votación ha terminado. Los ganadores se anuncian en la pantalla.</p>
+      <div class="mine" id="pMine2"></div>
+      <a id="pResLink" href="#"><button class="big" type="button" tabindex="-1">Ver resultados</button></a>
+    </div>
   </section>
   <p id="net" class="status"></p>
   <p class="status" style="font-size:13px;opacity:.7">GIFs de Wikimedia Commons: fuegos de LZ6387 y Cemg (CC BY-SA 3.0), Sergei Gussev (CC BY 2.0); gato de Miranda (CC BY-SA 3.0).</p>
@@ -218,7 +273,10 @@ const h53=(str,seed=7)=>{let a=0xdeadbeef^seed,b=0x41c6ce57^seed;for(let i=0;i<s
 const PIN_HASH='721233e7de1c8b825d49eac9030bc0248f2313e67c8989d22db049708a1db13b';
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-
+// ---------- premios y nombres ----------
+const AWARDS=['Premio al mayor disparatado complemento','Premio a los artistas de Reanimación','Premio al rojo con más estilo'];
+const NAMES=['Aarón Mellado','Alba Ferrón','Alfredo Pazos','Ana Clemente','Ana Rodríguez (Miti)','Andrea López','Andrea Pérez','Ángeles Álvarez','Ángeles Glez.','Balboa','Bea Almeida','Bego L.A.','Belén Feijóo','Belén Rodríguez','Candi','Carmen F.','Cati','Cecilia','Cristina García','David Pampín','Diego López','Dorribo','Elena Freiría','Elena Ortolá','Elena Taboada','Erika','Eva González','Eva Quintas','Eva Villar','Felipe Díz','Iago','Iryna','Javi Garrido','Jenny','Jenny (2)','Jorge Lancho','José Ja','Juan Prado','Larisa','Laura Barreiro','Leti Cid','Leti Fdez.','Lorena Estévez','Lorena Lage','Lorena Matellanes','Lucas','Manu Fariñas','Mar','María Bermejo','Mariña','Marta Menchaca','Miguel Alves','Miguel Ortiz','Miriam','Mónica Fdez.','Natalia Glez','Natalia Seguín','Nuria Carballo','Olalla','Paula G','Paula S. (Pitiña)','Paula V.','Pily Limpieza','Ramón del Rio','Raquel Cecilia','Roberto','Rosa','Samuel','Sara Calviño','Sara Martínez','Sonia Ordóñez','Tere','Trini','Txony'];
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // ---------- fuegos artificiales y confeti ----------
 const cv=$('fx'),cx=cv.getContext('2d');let W,H,parts=[],rockets=[],confetti=[],fxOn=false,fxRate=0;
 const size=()=>{const r=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0)};
@@ -242,22 +300,26 @@ const fxStart=()=>{fxOn=!reduce;fxRate=700};
 const fxStop=()=>{fxOn=false};
 const finale=()=>{if(reduce)return;fxOn=false;for(let i=0;i<10;i++)setTimeout(rocket,i*180);addConfetti(160)};
 
+
 // ---------- conexión compartida: ntfy.sh + MQTT (dos vías, por si una falla) ----------
-let poll,skew=0,startT=null,dur=120,votes=new Map(),seen=new Set(),onUpdate=()=>{},es,mq=null,ended=false,links={n:false,m:false};
+let poll,startT=null,dur=120,votes=new Map(),seen=new Set(),onUpdate=()=>{},es,mq=null,ended=false,links={n:false,m:false},onEnd=()=>{};
+let pending=[],localStart=false,gotStart=false;const LOCK=30,lastTs=new Map();
+const MQTT_URL='wss://broker.emqx.io:8084/mqtt';
 function netStatus(){const net=$('net');if(links.n||links.m){if(/Reconectando|Sin conexión/.test(net.textContent))net.textContent=''}else net.textContent='Sin conexión con el servidor de votos. Reconectando…'}
 function handle(d,tf){
   if(!d||typeof d!=='object')return;
   const t=Number.isFinite(d.ts)?d.ts/1000:tf;
-  if(d.k==='start'&&(startT===null||localStart)&&(!poll.kh||(typeof d.s==='string'&&h53(d.s)===poll.kh))){startT=t;localStart=false;gotStart=true;dur=+d.d||poll.d||120}
-  else if(d.k==='vote'&&typeof d.u==='string'&&Number.isInteger(d.i)&&d.i>=0&&d.i<poll.o.length){
-    const prev=lastTs.get(d.u)||0;if(t<prev)return;
-    if(startT!==null){if(t>=startT-2&&t<=startT+dur+2&&!(votes.has(d.u)&&t>=startT+dur-LOCK)){votes.set(d.u,d.i);lastTs.set(d.u,t)}}
-    else pending.push([t,d]);
+  if(d.k==='start'&&(startT===null||localStart)&&typeof d.s==='string'&&h53(d.s)===poll.kh){startT=t;localStart=false;gotStart=true;dur=+d.d||poll.d||120}
+  else if(d.k==='vote'&&typeof d.u==='string'&&/^[a-z0-9]{4,20}$/.test(d.u)&&Number.isInteger(d.a)&&d.a>=0&&d.a<AWARDS.length&&NAMES.includes(d.n)){
+    const key=d.u+':'+d.a;if(t<(lastTs.get(key)||0))return;
+    if(startT!==null){
+      const isChange=votes.has(key)&&votes.get(key)!==d.n;
+      if(t>=startT-2&&t<=startT+dur+2&&!(isChange&&t>=startT+dur-LOCK)){votes.set(key,d.n);lastTs.set(key,t)}
+    }else pending.push([t,d]);
   }
   if(startT!==null&&pending.length){const p=pending;pending=[];p.forEach(([t,d])=>handle(d,t))}
   onUpdate();
 }
-const lastTs=new Map();
 function connect(topic){
   es=new EventSource(NTFY+topic+'/sse?since=all');
   es.onopen=()=>{links.n=true;netStatus()};
@@ -278,10 +340,8 @@ function connect(topic){
     }
   }catch{}
 }
-const MQTT_URL='wss://broker.emqx.io:8084/mqtt';
-let pending=[],localStart=false,gotStart=false;const LOCK=30;
 const send=async(obj)=>{if(!obj.ts)obj.ts=Date.now();
-  const viaMqtt=new Promise(res=>{if(!mq||!mq.connected)return res(false);const tp='cenavoto/'+poll.t+'/'+(obj.k==='vote'?'v/'+obj.u:'start');
+  const viaMqtt=new Promise(res=>{if(!mq||!mq.connected)return res(false);const tp='cenavoto/'+poll.t+'/'+(obj.k==='vote'?'v/'+obj.u+'/'+obj.a:'start');
     const t=setTimeout(()=>res(false),6000);mq.publish(tp,JSON.stringify(obj),{qos:1,retain:true},e=>{clearTimeout(t);res(!e)})});
   const viaNtfy=sendNtfy(obj);
   const [a,b]=await Promise.all([viaMqtt,viaNtfy.catch(()=>({ok:false}))]);
@@ -293,20 +353,24 @@ const sendNtfy=async(obj)=>{const u=NTFY+poll.t+'/publish?message='+encodeURICom
   const f=document.createElement('iframe');f.hidden=true;f.src=u;document.body.appendChild(f);setTimeout(()=>f.remove(),15000);
   return {ok:true,fallback:true}};
 const left=()=>startT===null?dur:startT+dur-Date.now()/1000;
-function tally(){const c=poll.o.map(()=>0);votes.forEach(i=>c[i]++);return c}
-function drawBars(el,totalEl){
-  const c=tally(),tot=c.reduce((a,b)=>a+b,0),max=Math.max(...c);
-  totalEl.textContent=tot;
-  el.classList.toggle('hidden',!ended);
-  if(el.children.length!==poll.o.length){el.innerHTML=poll.o.map((_,i)=>`<div class="bar"><div class="t"><span></span><span></span></div><div class="track"><div class="fill" style="background:${COLORS[i%8]}"></div></div></div>`).join('');poll.o.forEach((o,i)=>el.children[i].querySelector('span').textContent=o)}
-  if(!ended){[...el.children].forEach(b=>{b.classList.add('mystery');b.querySelector('.t span:last-child').textContent='?';b.querySelector('.fill').style.width=(15+Math.random()*80)+'%'});return}
-  c.forEach((n,i)=>{const b=el.children[i];b.classList.remove('mystery');b.querySelector('.t span:last-child').textContent=n+(tot?' · '+Math.round(n*100/tot)+'%':'');b.querySelector('.fill').style.width=(tot?n*100/tot:0)+'%';b.classList.toggle('win',tot>0&&n===max)});
-  document.querySelectorAll('.secret').forEach(e=>e.textContent='Resultados finales');
-}
-setInterval(()=>{if(!ended&&poll){for(const id of['hRes','pRes']){const el=$(id);if(el&&el.children.length)drawBars(el,$(id==='hRes'?'hTotal':'pTotal'))}}},1100);
-function winnerText(){const c=tally(),tot=c.reduce((a,b)=>a+b,0);if(!tot)return 'No votó nadie';const max=Math.max(...c),w=poll.o.filter((_,i)=>c[i]===max);return w.length>1?'¡Empate! '+w.join(' y '):'¡Gana '+w[0]+'!'}
+const voters=()=>new Set([...votes.keys()].map(k=>k.split(':')[0])).size;
+function tally(a){const c=new Map();votes.forEach((n,k)=>{if(k.endsWith(':'+a))c.set(n,(c.get(n)||0)+1)});return [...c].map(([n,v])=>({n,v})).sort((x,y)=>y.v-x.v||x.n.localeCompare(y.n,'es'))}
+const linkV=()=>base+'#v='+enc({t:poll.t,kh:poll.kh,d:poll.d});
+const linkR=()=>base+'#r='+enc({t:poll.t,kh:poll.kh,d:poll.d});
+const qrSrc=l=>{const q=qrcode(0,'M');q.addData(l);q.make();return q.createDataURL(8,2)};
+const steps=(el,cur,done)=>{el.innerHTML=AWARDS.map((_,i)=>`<i class="${i===cur?'on':done&&done(i)?'done':''}"></i>`).join('')};
 
-// ---------- vistas ----------
+// ---------- reloj ----------
+let running=false;
+setInterval(()=>{
+  if(startT===null||ended)return;
+  const s=left();
+  if(s>0){if(!running){running=true;fxStart()}document.querySelectorAll('.timer').forEach(el=>{el.textContent=fmt(s);el.classList.toggle('hurry',s<=10)});onTick()}
+  else{ended=true;fxStop();onUpdate();onEnd()}
+},250);
+let onTick=()=>{};
+
+// ---------- organizador ----------
 async function gate(){
   let ok=false;try{ok=localStorage.getItem('orgPin')===PIN_HASH}catch{}
   if(ok)return showCreate();
@@ -318,27 +382,22 @@ async function gate(){
 }
 function showCreate(){
   $('vCreate').classList.remove('hide');
-  const list=$('optList');
-  const add=v=>{if(list.children.length>=8)return;const r=document.createElement('div');r.className='row';r.innerHTML='<input maxlength="60" aria-label="Opción"><button type="button" class="ghost x" aria-label="Quitar opción">×</button>';r.querySelector('input').value=v||'';r.querySelector('input').placeholder='Opción '+(list.children.length+1);r.querySelector('button').onclick=()=>{if(list.children.length>2)r.remove()};list.appendChild(r)};
-  ['Pizza','Sushi','Hamburguesas'].forEach(add);
-  $('addOpt').onclick=()=>{add('');list.lastChild.querySelector('input').focus()};
+  $('awList').innerHTML=AWARDS.map(()=>'<li></li>').join('');
+  [...$('awList').children].forEach((li,i)=>li.textContent='🏆 '+AWARDS[i]);
   $('fCreate').onsubmit=e=>{
     e.preventDefault();
-    const q=$('q').value.trim(),o=[...list.querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean);
-    if(!q||o.length<2){$('cErr').textContent='Escribe una pregunta y al menos 2 opciones.';$('cErr').classList.remove('hide');return}
-    const k=rid(16),p={q,o,d:+$('dur').value,t:'cena-voto-'+rid(18),kh:h53(k),k};
-    location.hash='h='+enc(p);
+    const k=rid(16);location.hash='h='+enc({t:'premios-'+rid(18),kh:h53(k),d:+$('dur').value,k});
   };
 }
-
 function showHost(){
-  $('vHost').classList.remove('hide');$('hQ').textContent=poll.q;
-  const {k:key,...pub}=poll,link=base+'#v='+enc(pub);$('vLink').textContent=link;
-  const qr=qrcode(0,'M');qr.addData(link);qr.make();const src=qr.createDataURL(8,2);$('qr').src=src;$('qr2').src=src;
-  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('copy').textContent='¡Copiado!'}catch{$('copy').textContent='Mantén pulsado el enlace'}};
-  if(!poll.k){$('hLobby').innerHTML='<p class="err">Este enlace no es del organizador.</p>'}
+  document.querySelector('main').classList.add('wide');
+  const lv=linkV(),lr=linkR();
+  $('lnkV').textContent=lv;$('lnkR').textContent=lr;$('qrV').src=qrSrc(lv);$('qrR').src=qrSrc(lr);$('qrV2').src=$('qrV').src;
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.copy).textContent);b.textContent='¡Copiado!'}catch{b.textContent='Mantén pulsado el enlace'}});
   $('newPoll').onclick=()=>{location.hash=''};
-  $('start').onclick=async()=>{
+  const key=poll.k;
+  if(!key){$('start').replaceWith(Object.assign(document.createElement('p'),{className:'err',textContent:'Este enlace no es del organizador.'}))}
+  else $('start').onclick=async()=>{
     if(startT!==null)return;
     startT=Date.now()/1000;localStart=true;dur=poll.d||120;onUpdate();
     for(let n=0;n<4&&!gotStart;n++){
@@ -348,86 +407,138 @@ function showHost(){
     }
     $('net').textContent=gotStart?'':'Los móviles no han recibido el inicio. Revisa la conexión a internet de este dispositivo.';
   };
-  onUpdate=()=>{drawBars($('hRes'),$('hTotal'));if(startT!==null){$('hLobby').classList.add('hide');$('hLive').classList.toggle('hide',ended)}};
-  loop($('hTimer'),$('hBanner'),()=>{$('hLive').classList.add('hide')},$('hResBox'));
+  results(true);
+  const upd=onUpdate;onUpdate=()=>{$('vHost').classList.toggle('hide',startT!==null);upd()};
   connect(poll.t);onUpdate();
 }
 
-function showVote(){
-  $('vVote').classList.remove('hide');$('pQ').textContent=poll.q;
-  let me;try{me=localStorage.getItem('u_'+poll.t)}catch{}
-  if(!me){me=rid(12);try{localStorage.setItem('u_'+poll.t,me)}catch{}}
-  let mine=-1,editing=false,busy=false;
-  const opts=()=>[...$('pOpts').children];
-  $('pOpts').innerHTML=poll.o.map((_,i)=>`<button class="opt" style="border-color:${COLORS[i%8]}"></button>`).join('');
-  const paint=()=>{
-    const locked=startT!==null&&left()<=LOCK+1,showOpts=mine<0||(editing&&!locked);
-    $('pOpts').classList.toggle('hide',!showOpts);$('pDone').classList.toggle('hide',showOpts);
-    if(mine>=0&&!ended)$('pResBox').classList.remove('hide');
-    $('pMine').textContent=mine>=0?'Tu voto: '+poll.o[mine]:'';
-    $('pChange').classList.toggle('hide',locked);$('pLocked').classList.toggle('hide',!locked);
-    opts().forEach((b,i)=>{b.disabled=busy;b.style.background=i===mine?COLORS[i%8]:'';b.style.color=i===mine?'#1a0d3a':''});
-  };
-  $('pChange').onclick=()=>{editing=true;paint()};
-  opts().forEach((b,i)=>{b.textContent=poll.o[i];b.onclick=async()=>{
-    if(busy)return;
-    if(mine>=0&&left()<=LOCK+1){editing=false;paint();return}
-    if(i===mine){editing=false;paint();return}
-    busy=true;paint();
-    try{const r=await send({k:'vote',i,u:me});if(!r.ok)throw new Error('HTTP '+r.status);mine=i;editing=false;$('net').textContent='';if(!reduce)burst(W/2,H/3,COLORS[i%8])}
-    catch(e){$('net').textContent='No se pudo enviar el voto. Prueba otra vez. ('+(e&&e.message||e)+')'}
-    busy=false;paint();
-  }});
-  setInterval(()=>{if(startT!==null&&!ended)paint()},500);
+// ---------- pantalla de resultados ----------
+function results(isHost){
+  $('rQr').classList.toggle('hide',!isHost);
+  if(!isHost)$('qrV2').src=qrSrc(linkV());
   onUpdate=()=>{
-    if(votes.has(me)&&!busy&&!editing)mine=votes.get(me);
-    if(startT!==null){$('pWait').classList.add('hide');$('pLive').classList.toggle('hide',ended)}
-    paint();drawBars($('pRes'),$('pTotal'));
+    $('rCount').textContent=voters();
+    if(isHost)$('vRes').classList.toggle('hide',startT===null);else $('vRes').classList.remove('hide');
+    $('rNotYet').classList.toggle('hide',startT!==null);$('rLive').classList.toggle('hide',startT===null);
   };
-  loop($('pTimer'),$('pBanner'),()=>{$('pLive').classList.add('hide')},$('pResBox'));
-  connect(poll.t);onUpdate();
+  onEnd=async()=>{
+    $('rWait').classList.add('hide');$('rShow').classList.remove('hide');
+    const st=$('rStage');st.innerHTML='';
+    const t=document.createElement('div');t.className='shout';t.textContent='¡Tiempo!';st.appendChild(t);shake();
+    await wait(1800);t.remove();
+    const shown=new Set();let page=0;
+    const go=async i=>{
+      page=i;$('rNav').classList.add('hide');
+      if(i>=AWARDS.length){steps($('rSteps'),-1,()=>true);await finScreen($('rStage'));}
+      else{steps($('rSteps'),i,j=>j<i);await revealAward($('rStage'),i,shown.has(i));shown.add(i)}
+      $('rPrev').classList.toggle('hide',i===0);
+      $('rNext').textContent=i<AWARDS.length-1?'Siguiente premio →':i===AWARDS.length-1?'¡FIN!':'Ver otra vez';
+      $('rNav').classList.remove('hide');
+    };
+    $('rPrev').onclick=()=>go(page-1);
+    $('rNext').onclick=()=>go(page>=AWARDS.length?0:page+1);
+    go(0);
+  };
 }
 
-const wait=ms=>new Promise(r=>setTimeout(r,reduce?Math.min(ms,300):ms));
+const wait=(ms,fast)=>new Promise(r=>setTimeout(r,fast?0:reduce?Math.min(ms,300):ms));
 function countUp(el,n){const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/700);el.textContent=Math.round(n*k);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 function shake(){const m=document.querySelector('main');m.classList.remove('shake');void m.offsetWidth;m.classList.add('shake')}
 function boomAt(el,c){if(reduce)return;const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,c);burst(r.left+r.width*.2,r.top,COLORS[Math.random()*8|0]);burst(r.left+r.width*.8,r.top,COLORS[Math.random()*8|0])}
-async function reveal(stage,resBox){
-  const c=tally(),tot=c.reduce((a,b)=>a+b,0);
-  resBox.classList.add('hide');stage.classList.remove('hide');stage.innerHTML='';scrollTo({top:0,behavior:'smooth'});
-  const say=(txt,cls)=>{const d=document.createElement('div');d.className=cls;d.textContent=txt;stage.prepend(d);return d};
-  const t=say('¡Tiempo!','shout');shake();await wait(1300);t.remove();
-  if(!tot){say('No votó nadie','shout');resBox.classList.remove('hide');return}
-  const max=Math.max(...c),order=poll.o.map((o,i)=>({o,i,n:c[i]})).sort((a,b)=>a.n-b.n);
-  const losers=order.filter(x=>x.n<max),winners=order.filter(x=>x.n===max);
+async function revealAward(stage,a,fast){
+  stage.innerHTML='';scrollTo({top:0,behavior:'smooth'});
+  const head=document.createElement('div');head.className='award';
+  head.innerHTML='<span class="tro">🏆</span><p class="num"></p><h2></h2>';
+  head.querySelector('.num').textContent='Premio '+(a+1)+' de '+AWARDS.length;head.querySelector('h2').textContent=AWARDS[a];
+  stage.appendChild(head);
+  const box=document.createElement('div');box.className='stage';stage.appendChild(box);
+  await wait(1800,fast);
+  const list=tally(a);
+  if(!list.length){const d=document.createElement('div');d.className='shout';d.style.fontSize='40px';d.textContent='Nadie votó en este premio';box.appendChild(d);return}
+  const pos=x=>1+list.filter(y=>y.v>x.v).length;
+  const top=list.filter(x=>pos(x)<=3),max=list[0].v;
+  const losers=top.filter(x=>x.v<max).reverse(),winners=top.filter(x=>x.v===max);
   for(const x of losers){
-    const pos=1+c.filter(n=>n>x.n).length;
-    const d=document.createElement('div');d.className='rk';d.style.borderColor=COLORS[x.i%8];
+    const i=NAMES.indexOf(x.n),d=document.createElement('div');d.className='rk';d.style.borderColor=COLORS[i%8];
     d.innerHTML='<span class="pos"></span><span class="nm"></span><span class="n">0</span>';
-    d.querySelector('.pos').textContent=pos+'.º';d.querySelector('.nm').textContent=x.o;
-    stage.prepend(d);countUp(d.querySelector('.n'),x.n);shake();boomAt(d,COLORS[x.i%8]);
-    await wait(1700);
+    d.querySelector('.pos').textContent=pos(x)+'.º';d.querySelector('.nm').textContent=x.n;
+    box.prepend(d);
+    if(fast)d.querySelector('.n').textContent=x.v;else{countUp(d.querySelector('.n'),x.v);shake();boomAt(d,COLORS[i%8])}
+    await wait(1900,fast);
   }
-  const drum=say(winners.length>1?'¡Hay empate en lo más alto!':'Y el ganador es…','drum');
-  if(!reduce)fxStart();await wait(2600);fxStop();drum.remove();
+  if(!fast){
+    const drum=document.createElement('div');drum.className='drum';drum.textContent=winners.length>1?'¡Hay empate en lo más alto!':'Y el premio es para…';box.prepend(drum);
+    fxStart();await wait(2800);fxStop();drum.remove();
+  }
   const ch=document.createElement('div');ch.className='champ';
-  ch.innerHTML='<div class="crown">1.º</div><div class="nm"></div><div class="vv"></div>';
-  ch.querySelector('.nm').textContent=winners.map(x=>x.o).join(' y ');
+  ch.innerHTML='<div class="crown">🏆 1.º</div><div class="nm"></div><div class="vv"></div>';
+  ch.querySelector('.nm').textContent=winners.map(x=>x.n).join(' y ');
   ch.querySelector('.vv').textContent=max+(max===1?' voto':' votos');
-  const fl=document.createElement('div');fl.className='flash';document.body.appendChild(fl);setTimeout(()=>fl.remove(),900);
-  stage.prepend(ch);shake();finale();boomAt(ch,'#ffc83d');setTimeout(()=>boomAt(ch,'#ff3d7f'),400);setTimeout(()=>boomAt(ch,'#2de2e6'),800);
-  await wait(2500);resBox.classList.remove('hide');
+  box.prepend(ch);
+  if(!fast){const fl=document.createElement('div');fl.className='flash';document.body.appendChild(fl);setTimeout(()=>fl.remove(),900);
+    shake();finale();boomAt(ch,'#ffc83d');setTimeout(()=>boomAt(ch,'#ff3d7f'),400);setTimeout(()=>boomAt(ch,'#2de2e6'),800);await wait(2500)}
 }
-function loop(timerEl,bannerEl,onEnd,resBox){
-  let running=false;
-  setInterval(()=>{
-    if(startT===null||ended)return;
-    const s=left();
-    if(s>0){if(!running){running=true;fxStart()}timerEl.textContent=fmt(s);timerEl.classList.toggle('hurry',s<=10)}
-    else{ended=true;fxStop();onEnd();onUpdate();reveal(bannerEl,resBox)}
-  },250);
+async function finScreen(stage){
+  stage.innerHTML='';scrollTo({top:0,behavior:'smooth'});
+  const f=document.createElement('div');f.className='fin';f.textContent='FIN';stage.appendChild(f);
+  const w=document.createElement('div');w.className='wins';
+  AWARDS.forEach((aw,a)=>{const l=tally(a),d=document.createElement('div');d.innerHTML='<small></small><strong></strong>';d.querySelector('small').textContent='🏆 '+aw;
+    d.querySelector('strong').textContent=l.length?l.filter(x=>x.v===l[0].v).map(x=>x.n).join(' y '):'Sin votos';w.appendChild(d)});
+  stage.appendChild(w);
+  const g=document.createElement('p');g.className='banner';g.textContent='¡Gracias por votar!';stage.appendChild(g);
+  shake();finale();fxStart();setTimeout(fxStop,6000);await wait(1200);
 }
 
+// ---------- votante ----------
+function showVote(){
+  $('vVote').classList.remove('hide');
+  let me;try{me=localStorage.getItem('u_'+poll.t)}catch{}
+  if(!me){me=rid(12);try{localStorage.setItem('u_'+poll.t,me)}catch{}}
+  const mine=AWARDS.map(()=>null);let page=0,fin=false,busy=false;
+  $('pResLink').href=linkR();
+  const locked=()=>startT!==null&&left()<=LOCK+1;
+  const drawNames=()=>{
+    const q=norm($('pSearch').value.trim()),lk=locked()&&mine[page]!==null;
+    $('pNames').innerHTML='';
+    NAMES.filter(n=>!q||norm(n).includes(q)).forEach(n=>{const b=document.createElement('button');b.type='button';b.className='nb'+(n===mine[page]?' sel':'');b.textContent=n;b.disabled=busy||(lk&&n!==mine[page]);b.onclick=()=>pick(n);$('pNames').appendChild(b)});
+    if(!$('pNames').children.length)$('pNames').innerHTML='<p class="mute">No hay ningún nombre así.</p>';
+  };
+  const paint=()=>{
+    $('pPages').classList.toggle('hide',fin);$('pFin').classList.toggle('hide',!fin);
+    steps($('pSteps'),page,i=>mine[i]!==null);
+    $('pNum').textContent='Premio '+(page+1)+' de '+AWARDS.length;$('pAward').textContent=AWARDS[page];
+    $('pPicked').textContent=mine[page]?'✔ Tu voto: '+mine[page]:'Toca un nombre para votar';
+    $('pLocked').classList.toggle('hide',!(locked()&&mine[page]!==null));
+    $('pPrev').disabled=page===0;
+    $('pNext').textContent=page<AWARDS.length-1?'Siguiente →':'Terminar ✔';
+    $('pNext').classList.toggle('glow',mine[page]!==null);
+    const sum=AWARDS.map((aw,i)=>`<div>🏆 ${aw}<br><b></b></div>`).join('');
+    for(const id of['pMine','pMine2']){$(id).innerHTML=sum;[...$(id).children].forEach((d,i)=>d.querySelector('b').textContent=mine[i]||'Sin votar')}
+    $('pChange').classList.toggle('hide',locked());$('pLocked2').classList.toggle('hide',!locked());
+  };
+  const goPage=p=>{page=p;$('pSearch').value='';drawNames();paint();scrollTo({top:0,behavior:'smooth'})};
+  async function pick(n){
+    if(busy||n===mine[page])return;
+    if(locked()&&mine[page]!==null){paint();return}
+    busy=true;drawNames();const a=page;
+    try{const r=await send({k:'vote',a,n,u:me});if(!r.ok)throw new Error('sin respuesta');mine[a]=n;$('net').textContent='';if(!reduce)burst(W/2,H/3,COLORS[NAMES.indexOf(n)%8])}
+    catch(e){$('net').textContent='No se pudo enviar el voto. Prueba otra vez. ('+(e&&e.message||e)+')'}
+    busy=false;drawNames();paint();
+  }
+  $('pSearch').oninput=drawNames;
+  $('pPrev').onclick=()=>{if(page>0)goPage(page-1)};
+  $('pNext').onclick=()=>{if(page<AWARDS.length-1)goPage(page+1);else{fin=true;paint();scrollTo({top:0,behavior:'smooth'});if(!reduce)finale()}};
+  $('pChange').onclick=()=>{fin=false;goPage(0)};
+  let wasLocked=false;
+  onTick=()=>{const l=locked();if(l!==wasLocked){wasLocked=l;drawNames()}paint()};
+  onUpdate=()=>{
+    AWARDS.forEach((_,a)=>{const v=votes.get(me+':'+a);if(v&&!busy)mine[a]=v});
+    if(startT!==null){$('pWait').classList.add('hide');$('pLive').classList.toggle('hide',ended);$('pEnd').classList.toggle('hide',!ended)}
+    paint();
+  };
+  onEnd=()=>{if(!reduce)finale()};
+  goPage(0);connect(poll.t);onUpdate();
+}
 
 // ---------- "GIFs" animados ----------
 const SCENES=[
@@ -481,10 +592,12 @@ $('install').onclick=async()=>{if(!deferred)return;deferred.prompt();await defer
 // ---------- arranque ----------
 const h=location.hash.slice(1);
 try{
-  if(h.startsWith('h=')){poll=dec(h.slice(2));dur=poll.d||120;showHost()}
-  else if(h.startsWith('v=')){poll=dec(h.slice(2));dur=poll.d||120;showVote()}
+  const ok=p=>{if(!p||typeof p.t!=='string'||typeof p.kh!=='string')throw new Error('enlace');return p};
+  if(h.startsWith('h=')){poll=ok(dec(h.slice(2)));dur=poll.d||120;showHost()}
+  else if(h.startsWith('v=')){poll=ok(dec(h.slice(2)));dur=poll.d||120;showVote()}
+  else if(h.startsWith('r=')){poll=ok(dec(h.slice(2)));dur=poll.d||120;results(false);connect(poll.t);onUpdate()}
   else gate();
-}catch(e){gate();$('cErr').textContent='Ese enlace no es válido. Crea una encuesta nueva.';$('cErr').classList.remove('hide')}
+}catch(e){$('net').textContent='Ese enlace no es válido.';gate()}
 addEventListener('hashchange',()=>location.reload());
 }
 </script>
